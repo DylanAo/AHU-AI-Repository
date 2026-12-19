@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>范数与对偶范数 · 凸性实验</title>
+<link rel="stylesheet" href="lab.css">
+<body>
+<script src="lab.js"></script>
+<script>
+lab({
+ id:8,
+ title:'在单位球里，内积最大能有多大？',
+ intro:'蓝色区域是满足 ‖x‖ₚ ≤ 1 的所有点。固定橙色向量 y，沿它的方向平移直线 yᵀx = c，最后还能碰到蓝色区域的 c 就是对偶范数。',
+ hint:'拖动图中的橙点改变 y。把高度比例调到 100%，观察绿色支撑线与单位球的接触位置。',
+ challenge:['固定 p = 1，让单位球的一整条边同时达到最大内积。',{p:1,u:1,v:.5,t:1},({p,u,v,t})=>{
+  if(p!==1||t!==1)return '保持菱形单位球，把高度比例设为 100%。'
+  if(!u&&!v)return '零向量让整个球都最优。换一个非零向量。'
+  if(Math.abs(u)!==Math.abs(v))return '调节向量分量，直到绿色支撑线与一条边重合。'
+ }],
+ params:[
+  ['p','单位球的指数 p',1,8.1,.1,2,v=>v>8?'∞':fmt(v,1)],
+  ['u','向量分量 y₁',-1.7,1.7,.05,1.3],
+  ['v','向量分量 y₂',-1.7,1.7,.05,.7],
+  ['t','高度比例 c / 最大值',0,1.25,.01,1,v=>Math.round(100*v)+'%']
+ ],
+ presets:[
+  ['菱形 p = 1',{p:1,t:1}],['圆盘 p = 2',{p:2,t:1}],
+  ['方形 p = ∞',{p:8.1,t:1}],['整条边最优',{p:1,u:1.25,v:1.25,t:1}],
+  ['越过上界',{p:2,u:1.3,v:.7,t:1.2}]
+ ],
+ drag(p,[x,y]){return {u:x,v:y}},
+ draw({p,u,v,t},g){
+  if(p>8)p=Infinity
+  const q=p===1?Infinity:p===Infinity?1:p/(p-1)
+  const norm=(a,b,r)=>r===Infinity?Math.max(Math.abs(a),Math.abs(b)):(Math.abs(a)**r+Math.abs(b)**r)**(1/r)
+  const m=norm(u,v,q),length=Math.hypot(u,v)
+  g.axes(-2,2,-2,2,{equal:true,x:'x₁',y:'x₂'})
+  const ball=samples(160,s=>{
+   const a=Math.cos(2*Math.PI*s),b=Math.sin(2*Math.PI*s),r=norm(a,b,p)
+   return [a/r,b/r]
+  })
+  g.line(ball,blue,2.5,[],'#3378e921')
+  let point=[0,0],edge,rule
+  if(p===1){
+   rule='约束是 |x₁| + |x₂| ≤ 1。选 |yᵢ| 最大的坐标，把全部长度用在这个方向，并使 xᵢ 与 yᵢ 同号。'
+   const A=[Math.sign(u),0],B=[0,Math.sign(v)]
+   point=Math.abs(u)>=Math.abs(v)?A:B
+   if(m&&Math.abs(u)===Math.abs(v))edge=[A,B]
+  }else if(p===Infinity){
+   rule='两个坐标分别满足 |xᵢ| ≤ 1。令 xᵢ 与 yᵢ 同号并取绝对值 1，即可达到 |y₁| + |y₂|。'
+   point=[Math.sign(u),Math.sign(v)]
+   if(m&&(!u||!v))edge=[-1,1].map(s=>[point[0]||s,point[1]||s])
+  }else{
+   rule=p===2?'当 y ≠ 0 时，取 x* = y / ‖y‖₂。这个点和 y 同向，恰好落在单位圆上。':'当 y ≠ 0 时，取 xᵢ* = sgn(yᵢ)(|yᵢ| / ‖y‖<sub>q</sub>)<sup>q−1</sup>。代入可得 ‖x*‖ₚ = 1 且 yᵀx* = ‖y‖<sub>q</sub>。'
+   if(m)point=[u,v].map(z=>Math.sign(z)*(Math.abs(z)/m)**(q-1))
+  }
+  if(edge)point=edge[0].map((x,i)=>(x+edge[1][i])/2)
+  if(m){
+   const a=u/length,b=v/length
+   function level(h,color,dash){
+    const x=h*a/length,y=h*b/length
+    const ends=[-1,1].map(s=>{
+     const dx=-s*b,dy=s*a
+     const r=Math.min(dx?(Math.sign(dx)*1.88-x)/dx:Infinity,dy?(Math.sign(dy)*1.88-y)/dy:Infinity)
+     return [x+r*dx,y+r*dy]
+    })
+    g.line(ends,color,2,dash)
+   }
+   level(m,teal,t===1?[]:[5,5])
+   if(t!==1)level(t*m,t>1?red:orange,[])
+   if(edge)g.line(edge,teal,6)
+   g.line([[0,0],[u,v]],orange,2.5)
+   g.dot(point,teal,'x*',7,0,19)
+  }
+  g.dot([u,v],orange,'y',5)
+  const note=!m?'y 为零向量。每个可行点的内积都是 0，整个蓝色区域都最优，等值集不再是一条直线。':
+   t>1?'红线已经越过绿色支撑线。单位球内没有点能达到这个内积。':
+   t<1?'橙线穿过单位球，内积还有提升空间。继续增大 c，直到橙线和绿色虚线重合。':
+   edge?'绿色粗边上的每一点都达到最大值。图中的 x* 只标出了其中一个解。':
+   '绿线刚好碰到单位球，接触点 x* 是唯一最优解。改变 p，观察它是否仍和 y 同向。'
+  return {
+   formula:'‖y‖<sub>*</sub> = max<sub>‖x‖ₚ ≤ 1</sub> yᵀx = ‖y‖<sub>q</sub>',
+   stats:[['共轭指数 q',q===Infinity?'∞':fmt(q)],['最大内积',fmt(m,3)],['当前 c',fmt(m*t,3)],['一个最优点 x*','('+point.map(z=>fmt(z)).join(', ')+')']],
+   hidden:m?[]:['t'],note,
+   work:'<b>先找上界。</b> 由 1/p + 1/q = 1（约定 1/∞ = 0）求出 q。用 Hölder 不等式得到 yᵀx ≤ ‖y‖<sub>q</sub> ‖x‖ₚ ≤ ‖y‖<sub>q</sub>。<br><br><b>再找取等点。</b> '+(m?rule:'y = 0 时取 x = 0 即可。')+'<br><br>因此 1 范数和 ∞ 范数互为对偶，2 范数的对偶仍是 2 范数。'
+  }
+ },
+ quiz:['若 |x₁| + |x₂| ≤ 1，3x₁ − 4x₂ 的最大值是多少？',['4','5','7'],0,'3x₁ − 4x₂ ≤ 4(|x₁| + |x₂|) ≤ 4，取 x = (0, −1) 就能达到 4。若约束换成 2 范数或 ∞ 范数的单位球，最大值才分别是 5 和 7。']
+})
+</script>
+</body></html>

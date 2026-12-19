@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>可行域与投影 · 凸优化实验室</title><link rel="stylesheet" href="lab.css">
+<body><script src="lab.js"></script><script>
+lab({
+ id:10,
+ title:'约束挡住了最低点，最优解会移到哪里？',
+ intro:'蓝点 P 是目标函数的无约束最小点。把 P 拖出绿色可行域，观察等值圆第一次接触可行域的位置。接触点就是最近的可行点。',
+ hint:'拖动蓝点 P　·　蓝线为约束 1 的边界，紫线为约束 2 的边界　·　橙色虚线圆可调',
+ source:'2024–2025 学年《最优化方法》A 卷第 7 题及变式',
+ challenge:['保持原题两条边界不动，拖动 P，让最优点落到两线交点且两个乘子都为正。',{},({a,b,h,k})=>{
+  if(h!==0||k!==2)return '先恢复 h = 0、k = 2。'
+  const u=a-b,v=a+2*b-2
+  if(5*u+v<1e-8||u+2*v<1e-8)return '把 P 移到交点的右侧，观察两条约束何时一起取等号。'
+ }],
+ params:[
+  ['a','中心横坐标 a',-2.5,3,.05,1],['b','中心纵坐标 b',-2.5,3,.05,2],
+  ['h','约束 1 右端 h',-1.5,1.5,.05,0],['k','约束 2 右端 k',-2,5,.05,2],
+  ['r','试探半径 r',0,6,.01,1]
+ ],
+ presets:[
+  ['A 卷原题',{a:1,b:2,h:0,k:2,r:1}],['可行域内部',{a:-1,b:0,h:0,k:2,r:.5}],
+  ['只碰蓝线',{a:1,b:-1,h:0,k:2,r:1.2}],['两线交点',{a:3,b:1,h:0,k:2,r:2}],
+  ['在边界上',{a:0,b:0,h:0,k:2,r:0}]
+ ],
+ drag(p,[x,y]){return {a:x,b:y}},
+ draw({a,b,h,k,r},g){
+  const u=a-b-h,v=a+2*b-k,P=[a,b]
+  // 目标为平方距离，驻点条件 2(P−X) = λ₁(1,−1) + λ₂(1,2)。
+  let l=0,m=0
+  if(u>1e-10||v>1e-10){
+   if(u>=0&&v+u/2<=1e-10)l=u
+   else if(v>=0&&u+v/5<=1e-10)m=2*v/5
+   else {l=2*(5*u+v)/9;m=2*(u+2*v)/9}
+  }
+  const X=[a-(l+m)/2,b+(l-2*m)/2],dist=Math.hypot(X[0]-a,X[1]-b)
+  const binds=[Math.abs(X[0]-X[1]-h)<1e-8,Math.abs(X[0]+2*X[1]-k)<1e-8]
+  const which=binds[0]?(binds[1]?'两条约束':'约束 1'):(binds[1]?'约束 2':'无')
+  g.axes(-3.4,3.6,-3.25,3.55,{equal:true})
+  let poly=[[-3.4,-3.25],[3.6,-3.25],[3.6,3.55],[-3.4,3.55]]
+  for(const f of [([x,y])=>x-y-h,([x,y])=>x+2*y-k]){
+   const out=[]
+   poly.forEach((A,i)=>{
+    const B=poly[(i+1)%poly.length],s=f(A),t=f(B)
+    if(s<=0)out.push(A)
+    if((s>0)!==(t>0))out.push(A.map((z,j)=>z+(B[j]-z)*s/(s-t)))
+   })
+   poly=out
+  }
+  g.line(poly,teal,0,[],'#08a77a30')
+  g.line([[-4,-4-h],[4,4-h]],blue,2)
+  g.line([[-4,(k+4)/2],[4,(k-4)/2]],purple,2)
+  const circle=R=>samples(220,z=>[a+R*Math.cos(2*Math.PI*z),b+R*Math.sin(2*Math.PI*z)])
+  if(dist>1e-7)g.line(circle(dist),teal,2)
+  g.line(circle(r),orange,2,[6,5])
+  g.line([P,X],ink,2,[4,4])
+  g.dot(P,blue,dist>1e-7?'P':'P = X*',7)
+  if(dist>1e-7)g.dot(X,teal,'X*',7,0,20)
+  const relation=Math.abs(r-dist)<1e-8?'试探半径刚好等于最短距离。':r<dist?'橙色圆盘碰不到可行域。继续增大 r。':'橙色圆盘已经包含最优点，可以继续缩小 r。'
+  return {
+   formula:'min (x − a)² + (y − b)²<br><span style="color:#2058cf">① x − y ≤ h</span>　<span style="color:#8253c6">② x + 2y ≤ k</span>',
+   stats:[['最优点 X*','('+X.map(z=>fmt(z,3)).join(', ')+')'],['最小值',fmt(dist**2,3)],['最短距离',fmt(dist,3)],['有效约束',which]],
+   note:'<b>'+relation+'</b><br>'+(dist<1e-7?'P 已经可行，最小值为 0。':binds.every(Boolean)?'最优点在两条边界的交点。':'最近的可行点是 P 在对应边界上的垂足。')+'<br>最优乘子约为 ('+fmt(l,3)+', '+fmt(m,3)+')。',
+   work:'<b>① 化为投影。</b> 目标函数是到 P 的距离平方。先代 P，若同时满足两条约束则直接得到最优解。否则考虑每条边界上的垂足，舍掉不满足另一条约束的垂足，并比较交点。<br><b>② 写出候选点。</b> 记 u = a − b − h，v = a + 2b − k。两个垂足分别是 P − (u/2)(1,−1) 和 P − (v/5)(1,2)。交点为 ((2h+k)/3, (k−h)/3)。<br><b>③ 用 KKT 验证。</b> 2(P − X*) = λ₁(1,−1) + λ₂(1,2)，乘子非负且不取等号的约束乘子为零。目标严格凸，满足条件的最优点唯一。<br><b>A 卷原题。</b> P = (1, 2)，h = 0，k = 2。向第二条边界投影得到 (2/5, 4/5)，满足第一条约束，最小值为 9/5。'
+  }
+ },
+ quiz:['原题里，若只保留 x + 2y ≤ 2，最优点会改变吗？',['会，区域变大了','不会，垂足仍然可行','变成 (1, 2)'],1,'(2/5, 4/5) 已经是 P 到第二个半平面的最近点，同时满足第一条约束。']
+})
+</script></body></html>

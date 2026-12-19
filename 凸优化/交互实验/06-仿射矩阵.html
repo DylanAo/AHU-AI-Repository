@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>仿射矩阵 · 凸优化实验室</title><link rel="stylesheet" href="lab.css">
+<body><script src="lab.js"></script><script>
+lab({
+ id:6,
+ title:'一个矩阵，怎样同时移动四个顶点？',
+ intro:'从单位正方形出发，每一列存放一个顶点。先看蓝色原图乘上矩阵 A 后的橙色轮廓，再给每一列加上同一个平移向量 b，得到绿色图形。',
+ hint:'拖动画布，把绿色原点 O′ 移到新位置。切换顶点，跟踪 X 和 Y 中高亮的一列。',
+ source:'接续第 05 页 · 从仿射变换到矩阵乘法',
+ challenge:['只改矩阵 A，把正方形压成斜线段，不能缩成一个点。',{a:1,b:1,c:1,d:2,u:0,v:0},({a,b,c,d})=>{
+  if(Math.abs(a*d-b*c)>1e-8)return '让两列共线。观察面积放大倍数，目标为 0。'
+  if(!(a||b)||!(c||d))return '现在横向或纵向没有变化。让两行都至少有一个非零元素。'
+ }],
+ params:[
+  ['a','第一行 a₁₁',-3,3,.1,2],['b','第一行 a₁₂',-3,3,.1,0],
+  ['c','第二行 a₂₁',-3,3,.1,0],['d','第二行 a₂₂',-3,3,.1,3],
+  ['u','平移 b₁',-3,3,.1,1],['v','平移 b₂',-3,3,.1,2],
+  ['i','选中顶点',0,3,1,2,i=>'OPQR'[i]]
+ ],
+ presets:[
+  ['前例 · 放大平移',{a:2,b:0,c:0,d:3,u:1,v:2}],
+  ['旋转 90°',{a:0,b:-1,c:1,d:0,u:0,v:0}],
+  ['水平错切',{a:1,b:1,c:0,d:1,u:0,v:0}],
+  ['镜像',{a:-1,b:0,c:0,d:1,u:0,v:0}],
+  ['压成线段',{a:1,b:1,c:0,d:0,u:0,v:1}],
+  ['缩成一点',{a:0,b:0,c:0,d:0,u:1,v:1}]
+ ],
+ drag(p,[x,y]){return {u:x,v:y}},
+ draw({a,b,c,d,u,v,i},g){
+  const X=[[0,0],[1,0],[1,1],[0,1]],AX=X.map(([x,y])=>[a*x+b*y,c*x+d*y])
+  const Y=AX.map(([x,y])=>[x+u,y+v]),all=[...X,...AX,...Y]
+  const bound=j=>[Math.min(-.5,...all.map(p=>p[j]))-.5,Math.max(1.5,...all.map(p=>p[j]))+.5]
+  g.axes(...bound(0),...bound(1),{equal:true})
+  const close=L=>L.concat([L[0]])
+  g.line(close(X),blue,2,[],'#2058cf18')
+  g.line(close(AX),orange,2,[5,4])
+  g.line(close(Y),teal,3,[],'#00857823')
+  const det=a*d-b*c,flat=Math.abs(det)<1e-8,zero=![a,b,c,d].some(Boolean)
+  const name='OPQR'[i],[x,y]=X[i],orig=X[i],target=Y[i]
+  g.line([orig,AX[i]],orange,1.8,[3,4]);g.line([AX[i],target],purple,2,[4,4])
+  for(let j=0;j<4;j++){
+   if(i!==j){g.dot(X[j],blue,'',3.5);g.dot(Y[j],teal,'',4)}
+  }
+  g.dot(orig,blue,name,6,-9,17)
+  g.dot(AX[i],orange,'',5)
+  g.dot(target,teal,name+'′',7,0,-18)
+  if(i!==0&&!flat)g.text(Y[0],'O′',teal,12,-12,14)
+  const columns=L=>matrix([0,1].map(j=>L.map((q,k)=>i===k?'<mark>'+short(q[j])+'</mark>':short(q[j]))))
+  const pair=p=>'('+p.map(short).join(', ')+')'
+  return {
+   formula:'T(x) = '+matrix([[a,b],[c,d]])+' x + '+matrix([[u],[v]])+'<br>X = '+columns(X)+'<br>Y = '+columns(Y),
+   stats:[['原顶点 '+name,pair(orig)],['乘 A 后',pair(AX[i])],['加 b 后 '+name+'′',pair(target)],['面积放大倍数',fmt(Math.abs(det))]],
+   note:'<b>'+name+'′ 的两个坐标</b><br>'+short(a)+' × '+x+' + ('+short(b)+') × '+y+' + ('+short(u)+') = '+short(target[0])+'<br>'+short(c)+' × '+x+' + ('+short(d)+') × '+y+' + ('+short(v)+') = '+short(target[1])+'<br>'+(zero?'所有点都变成 b。':flat?'矩阵降秩，正方形被压成线段，仍然凸。':det<0?'行列式为负，顶点的绕行方向反转。':'试着只动平移量，观察面积保持不变。'),
+   work:'<b>逐列计算。</b> X 是 2 × 4 矩阵。用 2 × 2 矩阵 A 左乘 X，一次算出四个点的线性变换。平移量 b 是 2 × 1 列向量，需复制四列，所以 Y = AX + b [1, 1, 1, 1]。<br>AX = '+columns(AX)+'，Y = '+columns(Y)+'。<br><b>一次乘完。</b> 每个点补一个 1，用齐次坐标计算 '+matrix([[a,b,u],[c,d,v],[0,0,1]])+matrix([[x],[y],[1]])+' = '+matrix([[target[0]],[target[1]],[1]])+'。<br><b>为什么保持凸性？</b> 因为 T((1−t)x + ty) = (1−t)T(x) + tT(y)。原来的线段映成新端点间的线段，也可能退化成一个点。'
+  }
+ },
+ quiz:['只改变平移向量 b，哪一项一定保持不变？',['原点的像','变换后图形的面积','每个顶点的坐标'],1,'平移不会改变面积。正方形的面积放大倍数为 |det A|，而原点的像就是 b。']
+})
+</script></body></html>

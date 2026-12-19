@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>梯度迭代法 · 凸优化</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:#152b45;font:15px "Microsoft YaHei",sans-serif}
+main{max-width:1450px;margin:auto;padding:24px 4vw}
+header,.row,footer,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin:0 0 20px}
+h1{font-size:26px;margin:0;letter-spacing:1px}
+.brand{display:flex;gap:13px;align-items:center}
+small,.muted,footer{color:#62758b;font-size:13px}
+small{letter-spacing:2px;font-size:11px;font-weight:bold}
+.math{font:italic 21px Georgia,serif}
+article{display:grid;grid-template-columns:1fr 334px;border:1px solid #dbe3ed;border-radius:20px;overflow:hidden;background:white;box-shadow:0 12px 40px #19365909}
+section{position:relative;min-width:0;background:radial-gradient(ellipse at 48% 40%,white,#edf5fc);display:flex;flex-direction:column}
+aside{padding:26px;border-left:1px solid #dde6ef}
+h2{font-size:17px;margin:0}
+button{font:inherit;color:inherit;border:1px solid #d8e1ed;background:white;padding:10px 14px;border-radius:9px;cursor:pointer;transition:.15s}
+button:hover{background:#eef5ff;border-color:#89abe4}
+button:active{transform:scale(.97)}
+#play{background:#225dde;color:white;border-color:transparent;flex:1;font-weight:bold}
+#play:hover{background:#164bbd}
+.controls{gap:8px;margin:18px 0 12px}
+.controls button{display:flex;align-items:center;justify-content:center;gap:7px;height:44px}
+svg{vertical-align:middle}
+.legend{display:flex;gap:18px;align-items:center;font-size:13px}
+i{display:inline-block;width:10px;height:10px;border-radius:100%;margin-right:6px;background:#ff642e}
+i.goal{background:#142d50;border:2px solid white;box-shadow:0 0 0 1px #142d50}
+i.line{width:21px;height:0;border-top:2px dashed #de6739;border-radius:0;vertical-align:middle}
+.top{padding:19px 22px 0}
+.top button{font-size:13px;padding:8px 11px}
+#scene{width:100%;height:0;flex:1;min-height:420px;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+.hint{text-align:center;padding:0 10px 20px;color:#536e89;font-size:13px}
+#rate{font:bold 21px Consolas;color:#215ddd}
+input{width:100%;accent-color:#225dde;margin:18px 0 4px;cursor:pointer}
+.ticks{font:12px Consolas;color:#657990}
+#note{background:#f1f6ff;color:#28569a;padding:11px 13px;line-height:1.65;font-size:13px;border-radius:9px;min-height:66px;margin-top:14px}
+hr{border:0;border-top:1px solid #e3e9ef;margin:22px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;margin:16px 0}
+strong{display:block;font:600 24px Consolas;margin-top:4px}
+#chart{width:100%;height:94px;display:block;margin:8px 0}
+#pos{font:15px Consolas}
+#status{font-size:13px;color:#157469}
+footer{padding:19px 4px;flex-wrap:wrap}
+@media(max-width:870px){
+main{padding:15px 3vw}article{grid-template-columns:100%}aside{border:0;padding:19px}#scene{min-height:clamp(300px,80vw,500px)}header{flex-wrap:wrap;margin-bottom:13px}h1{font-size:22px}.math{font-size:18px}.legend{gap:10px;font-size:12px}.top{padding:14px 10px 0}.top button{padding:7px}.hint{font-size:12px}small{display:none}}
+
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+nav button{text-align:left;position:relative;padding:14px 20px;border-radius:16px;display:flex;align-items:center;justify-content:space-between}
+nav b{display:block;font-size:17px;margin-bottom:4px}
+nav svg{width:106px;height:48px;color:var(--ink)}
+nav [aria-pressed=true]{border-color:#192b40;box-shadow:0 4px #192b40}
+nav [aria-pressed=true]::after{content:'';position:absolute;right:11px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--ink) 15%,transparent)}
+@media(max-width:760px){nav{gap:6px}nav button{flex-direction:column-reverse;padding:8px 1px;text-align:center}nav svg{width:75px;height:38px}nav .muted{font-size:11px}nav b{font-size:15px}nav [aria-pressed=true]::after{right:6px;top:7px}}
+.top{flex-wrap:wrap}
+#views{display:flex;gap:4px;flex-wrap:wrap}
+#views button[aria-pressed=true]{background:#225dde;color:white;border-color:#225dde}
+@media(max-width:620px){.top{justify-content:center}}
+</style>
+<main>
+<header><div class="brand">
+<svg width="43" height="43" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#225dde"/><g fill="none" stroke="white" stroke-width="1.6" transform="rotate(-30 22 22)"><ellipse cx="22" cy="22" rx="17" ry="11"/><ellipse cx="22" cy="22" rx="11" ry="7"/><ellipse cx="22" cy="22" rx="5" ry="3"/></g></svg>
+<div><small>凸优化　/　交互实验</small><h1>梯度迭代法</h1></div></div>
+<div class="math" id="formula"></div></header>
+<nav aria-label="选择地形"></nav>
+<article>
+<section>
+<div class="row top"><div class="legend"><span><i></i>当前点</span><span><i class="line"></i>预测轨迹</span><span><i class="goal"></i>最低点</span></div>
+<div id="views" role="group" aria-label="切换视角">
+<button>三维</button><button>俯视</button><button>正视</button><button>侧视</button>
+</div></div>
+<canvas id="scene" aria-label="三维抛物面及梯度下降轨迹"></canvas>
+<div class="hint">点击「三维」复位　·　拖动旋转视角　·　滚轮缩放　·　点击曲面更换起点</div>
+</section>
+<aside>
+<div class="row"><h2><label for="alpha">步长 α</label></h2><output id="rate"></output></div>
+<input type="range" min="0.01" max="0.65" step="0.01" value="0.40" id="alpha">
+<div class="row ticks"><span>0.01</span><span>0.65</span></div>
+<div id="note"></div>
+<div class="controls">
+<button id="play"></button>
+<button id="step"><svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2L11 8 2 14Z M12 2H14V14H12Z"/></svg>单步</button>
+<button id="reset" title="回到起点" aria-label="回到起点"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3v6h6M3 9a7.2 7.2 0 1 1 1 5"/></svg></button>
+</div>
+<hr>
+<div class="row"><h2>迭代过程</h2><span id="status"></span></div>
+<div class="stats"><div><span class="muted">迭代次数 k</span><strong id="count"></strong></div><div><span class="muted">函数值 f</span><strong id="value"></strong></div></div>
+<div class="row"><span class="muted">当前坐标</span><span id="pos"></span></div>
+<hr>
+<div class="row"><h2>函数值变化</h2><span class="muted">横轴为迭代次数</span></div>
+<canvas id="chart"></canvas>
+</aside>
+</article>
+<footer><a href="复习导航.html">← 全部实验</a><span class="math" id="rule"></span><span id="minimum"></span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), scene=$('scene'), chart=$('chart')
+const terrains=[
+ {name:'圆碗',tag:'κ = 1 · 良态',color:'#ff692c',formula:'½ (x² + y²)',grad:'(x, y)',start:[2.6,1.1],goal:[0,0],rate:.64,max:2.5,rx:3.6,ry:3.6,height:6.48,
+ f:([x,y])=>(x*x+y*y)/2,g:([x,y])=>[x,y]},
+ {name:'狭谷',tag:'κ = 10 · 病态',color:'#3159e8',formula:'0.3x² + 3y²',grad:'(0.6x, 6y)',start:[3,1.9],goal:[0,0],rate:.24,max:.45,rx:Math.sqrt(50),ry:Math.sqrt(5),height:15,
+ f:([x,y])=>.3*x*x+3*y*y,g:([x,y])=>[.6*x,6*y]},
+ {name:'香蕉谷',tag:'非凸 · 挑战',color:'#d42885',formula:'0.3[(1 − x)² + 4(y − x²)²]',grad:'(0.6(x − 1) − 4.8x(y − x²), 2.4(y − x²))',start:[-1,1.5],goal:[1,1],rate:.14,max:.35,rx:1.6,ry:1.15,height:12,
+ f:([x,y])=>.3*((1-x)**2+4*(y-x*x)**2),g:([x,y])=>[.6*(x-1)-4.8*x*(y-x*x),2.4*(y-x*x)]}
+]
+let terrain,mode,a,start,path,timer,yaw=-.32,pitch=.82,zoom=1,faces=[]
+const f=p=>terrain.f(p)
+const nav=document.querySelector('nav')
+terrains.forEach((d,i)=>{
+ const btn=document.createElement('button')
+ btn.style.setProperty('--ink',d.color)
+ let art=''
+ for(let j=1;j<=4;j++){
+ const shape=i===2?'<path d="M4 '+(j*10+6)+' Q50 '+(j*10-16)+' 96 '+(j*10+6)+'"/>':'<ellipse cx="50" cy="24" rx="'+j*(i?11:5.5)+'" ry="'+j*(i?4.5:5.5)+'"/>'
+ art+='<g opacity="'+(1.2-.23*j)+'">'+shape+'</g>'
+ }
+ btn.innerHTML='<span><b>'+d.name+'</b><span class="muted">'+d.tag+'</span></span><svg viewBox="0 0 100 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+art+'</svg>'
+ btn.onclick=()=>select(i)
+ nav.append(btn)
+})
+function select(i){
+ mode=i;terrain=terrains[i];start=terrain.start
+ Array.from(nav.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j))
+ $('formula').textContent='f(x, y) = '+terrain.formula
+ $('rule').textContent='(x, y) ← (x, y) − α '+terrain.grad
+ $('minimum').textContent='最低点为 ('+terrain.goal.join(', ')+', 0)。'
+ $('alpha').max=terrain.max;$('alpha').value=terrain.rate
+ document.querySelector('.ticks span:last-child').textContent=terrain.max
+ reset()
+}
+const angles=[[-.32,.82],[0,Math.PI/2],[0,0],[-Math.PI/2,0]]
+const views=Array.from($('views').children)
+function markView(i){
+ views.forEach((btn,j)=>btn.setAttribute('aria-pressed',j===i))
+}
+views.forEach((btn,i)=>btn.onclick=()=>{
+ yaw=angles[i][0];pitch=angles[i][1];zoom=1;markView(i);draw()
+})
+markView(0)
+function next(p){const g=terrain.g(p);return p.map((v,i)=>v-a*g[i])}
+function stopReason(p){
+ if(Math.hypot(...terrain.g(p))<.001)return '已收敛'
+ if(mode===2?Math.abs(p[0])>1.6||p[1]<-.3||p[1]>2:f(p)>terrain.height+1e-8)return '超出显示范围'
+ if(mode===0&&a===2&&path.length>1)return '持续振荡'
+ if(mode===2&&path.length>1000)return '已达 1000 步'
+ return ''
+}
+function pause(){
+ clearInterval(timer);timer=null
+ $('play').textContent=stopReason(path.at(-1))?'重新演示':path.length===1?'▶　开始迭代':'▶　继续迭代'
+}
+function reset(){
+ path=[start];a=+$('alpha').value
+ $('rate').textContent=a.toFixed(2)
+ $('note').textContent=mode===0?
+ (a<1?'各方向曲率相同，沿直线走向最低点。试试 α = 1，一步到达。':a===1?'一步到达。梯度恰好等于当前位置向量。':a<2?'每步越过最低点，距离逐渐缩小。':a===2?'每步翻到对面，与最低点的距离不变。':'步长过大，离最低点越来越远。'):
+ mode===1?(a<1/6?'沿 y 方向下降得更快，靠近谷底后主要沿 x 方向移动。':a<1/3?'沿 y 方向来回振荡，沿 x 方向缓慢收敛。收敛步长范围为 0 < α < 1/3。':'步长超过 1/3。只要初始 y 非零，振荡幅度就会增大。'):
+ '非凸曲面。沿弯曲的谷底靠近 (1, 1)，若反复跳动或越界，试着减小步长。'
+ pause();update()
+}
+function advance(){
+ if(stopReason(path.at(-1)))return
+ path.push(next(path.at(-1)))
+ if(stopReason(path.at(-1)))pause()
+ update()
+}
+$('alpha').oninput=reset
+$('reset').onclick=reset
+$('step').onclick=()=>{pause();advance();pause();update()}
+$('play').onclick=()=>{
+ if(timer){pause();update();return}
+ if(stopReason(path.at(-1)))reset()
+ $('play').textContent='Ⅱ　暂停'
+ timer=setInterval(advance,[520,300,95][mode]);advance()
+}
+function canvas(el){
+ const w=el.clientWidth,h=el.clientHeight,d=devicePixelRatio
+ el.width=w*d;el.height=h*d
+ const c=el.getContext('2d');c.scale(d,d);return [c,w,h]
+}
+function update(){
+ const p=path.at(-1),k=path.length-1
+ $('status').textContent=stopReason(p)||(timer?'迭代中':k?'已暂停':'等待开始')
+ $('count').textContent=k
+ $('value').textContent=f(p)>0&&f(p)<.001?f(p).toExponential(2):f(p).toFixed(3)
+ $('pos').textContent='('+p.map(n=>n.toFixed(4)).join(', ')+')'
+ const [c,w,h]=canvas(chart),top=Math.max(.001,...path.map(f))
+ c.strokeStyle='#e0e8f1'
+ for(let y of [8,40,72]){c.beginPath();c.moveTo(6,y);c.lineTo(w-7,y);c.stroke()}
+ c.beginPath()
+ const X=i=>6+i*(w-14)/Math.max(10,k),Y=p=>72-64*f(p)/top
+ path.forEach((p,i)=>c.lineTo(X(i),Y(p)))
+ c.strokeStyle='#235fdc';c.lineWidth=2;c.stroke()
+ c.lineTo(X(k),72);c.lineTo(6,72);c.fillStyle='#246aff1c';c.fill()
+ c.beginPath();c.arc(X(k),Y(p),4,0,7);c.fillStyle='#225dde';c.fill()
+ c.font='12px Consolas';c.fillStyle='#667c96';c.fillText('0',3,90);c.textAlign='right';c.fillText(Math.max(10,k),w-4,90)
+ draw()
+}
+function draw(){
+ const [c,w,h]=canvas(scene),co=Math.cos(yaw),si=Math.sin(yaw),s=Math.sin(pitch),t=Math.cos(pitch)
+ const {rx,ry,height}=terrain,banana=mode===2
+ const shift=banana?.85:0
+ function coords([x,y],z){
+ x=x*5/rx;y=(y-shift)*5/rx
+ return [x*co-y*si,-(x*si+y*co)*s-z*4.6/height*t]
+ }
+ const bounds=[]
+ for(let x of [-rx,rx])for(let y of [shift-ry,shift+ry])for(let z of [0,height])bounds.push(coords([x,y],z))
+ const high=Math.min(...bounds.map(p=>p[1])),low=Math.max(...bounds.map(p=>p[1]))
+ const scale=zoom*Math.min(w/(2.35*Math.max(...bounds.map(p=>p[0]))),(h-46)/(low-high))
+ const project=(p,z)=>{const [u,v]=coords(p,z);return [w/2+scale*u,h/2+scale*(v-(high+low)/2)]}
+ function line(points,color,width=1){
+ c.beginPath();for(const p of points)c.lineTo(...p)
+ c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ function label(p,str,color='#506886',font='12px Consolas'){
+ c.fillStyle=color;c.font=font;c.textAlign='center';c.fillText(str,...p)
+ }
+ const unit=banana?.5:1
+ for(let x=-Math.floor(rx/unit)*unit;x<=rx;x+=unit){
+ line([project([x,shift-ry],0),project([x,shift+ry],0)],'#ccdae9')
+ if(Math.abs(co)>.001&&x&& (mode!==1||x%2===0)){const [u,v]=project([x,0],0);label([u,v+14],x)}
+ }
+ for(let y=Math.ceil((shift-ry)/unit)*unit;y<=shift+ry;y+=unit){
+ line([project([-rx,y],0),project([rx,y],0)],'#ccdae9')
+ if((s>.001||Math.abs(si)>.001)&&y){const [u,v]=project([0,y],0);label([u-11,v],y)}
+ }
+ for(const [p,q,name] of [[[-rx,0],[rx*1.08,0],'x'],[[0,shift-ry],[0,shift+ry*1.12],'y'],[[0,0],[0,0],'z']]){
+ const end=project(q,name==='z'?height*1.05:0)
+ const origin=project(p,0)
+ if(Math.hypot(end[0]-origin[0],end[1]-origin[1])<1)continue
+ line([origin,end],'#728ea9',1.4)
+ label(end,name,'#183a61','italic bold 19px Georgia')
+ }
+ if(t>.001)for(let z=height/3;z<=height+.01;z+=height/3){let [x,y]=project([0,0],z);label([x-14,y],+z.toFixed(2))}
+ faces=[]
+ function point(i,j){
+ const r=i/32,b=j*Math.PI/32
+ const xy=banana?[rx*(j/32-1),shift+ry*(2*r-1)]:[rx*r*Math.cos(b),ry*r*Math.sin(b)]
+ const z=f(xy)
+ return {xy,uv:project(xy,z),depth:(xy[0]*si+xy[1]*co)*5/rx*t-4.6*z/height*s,z}
+ }
+ let prev=Array.from({length:65},(_,j)=>point(0,j))
+ for(let i=1;i<=32;i++){
+ let row=prev.map((_,j)=>point(i,j))
+ for(let j=0;j<64;j++){
+ let vertices=[prev[j],prev[j+1],row[j+1],row[j]]
+ faces.push({vertices,depth:vertices.reduce((v,p)=>v+p.depth,0),r:Math.sqrt(row[j].z/height)})
+ }
+ prev=row
+ }
+ faces.sort((a,b)=>b.depth-a.depth)
+ for(const {vertices:v,r} of faces){
+ c.beginPath();for(let p of v)c.lineTo(...p.uv);c.closePath()
+ c.fillStyle='hsla('+(217-42*r)+',82%,'+(46+15*r)+'%,.49)';c.fill()
+ c.strokeStyle='rgba(12,105,161,.32)';c.lineWidth=.7;c.stroke()
+ }
+
+ const at=p=>project(p,f(p))
+ let pred=[path.at(-1)]
+ for(let j=0;j<1000&&!stopReason(pred.at(-1));j++)pred.push(next(pred.at(-1)))
+ c.setLineDash([5,5]);line(pred.map(at),'#c84b1c',2);c.setLineDash([])
+ line(path.map(at),'white',5);line(path.map(at),'#f75b24',3)
+ function dot(p,r,color){
+ c.beginPath();c.arc(...at(p),r,0,7);c.fillStyle=color;c.fill();c.strokeStyle='white';c.lineWidth=2;c.stroke()
+ }
+ path.forEach(p=>dot(p,3.5,'#ff682a'))
+ dot(terrain.goal,6,'#112e52')
+ const p=path.at(-1)
+ if(stopReason(p)!=='超出显示范围'){
+ dot(p,9,'#ff5c23')
+ const [x,y]=at(p)
+ c.fillStyle='#142e49';c.beginPath();c.roundRect(x-28,y-43,56,24,6);c.fill()
+ label([x,y-26],'k = '+(path.length-1),'white','bold 13px Consolas')
+ }
+}
+function pick(x,y){
+ for(let i=faces.length-1;i>=0;i--){
+ const v=faces[i].vertices
+ for(let j=1;j<=2;j++){
+ const [A,B,C]=[v[0],v[j],v[j+1]], [u,b]=A.uv
+ const dx=B.uv[0]-u,dy=B.uv[1]-b,ex=C.uv[0]-u,ey=C.uv[1]-b,D=dx*ey-dy*ex
+ if(!D)continue
+ const m=((x-u)*ey-(y-b)*ex)/D,n=((y-b)*dx-(x-u)*dy)/D
+ if(m>=0&&n>=0&&m+n<=1){
+ start=A.xy.map((a,k)=>a*(1-m-n)+B.xy[k]*m+C.xy[k]*n);reset();return
+ }
+ }
+ }
+}
+let drag
+scene.onpointerdown=e=>{scene.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]}
+scene.onpointermove=e=>{
+ if(!drag)return
+ let dx=e.clientX-drag[0],dy=e.clientY-drag[1]
+ if(Math.hypot(dx,dy)>4){yaw=drag[2]+dx*.009;pitch=Math.min(Math.PI/2,Math.max(0,drag[3]+dy*.008));markView(-1);draw()}
+}
+scene.onpointerup=e=>{
+ if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<=4)pick(e.offsetX,e.offsetY)
+ drag=null
+}
+scene.onpointercancel=()=>drag=null
+scene.onwheel=e=>{e.preventDefault();zoom=Math.max(.55,Math.min(2,zoom*Math.exp(-e.deltaY*.001)));draw()}
+window.onresize=update
+select(0)
+</script>
+</html>

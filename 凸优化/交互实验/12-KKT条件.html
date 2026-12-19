@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KKT 条件 · 凸优化实验室</title>
+<link rel="stylesheet" href="lab.css">
+<body>
+<script src="lab.js"></script>
+<script>
+lab({
+ id:12,
+ title:'最优点只有一个，乘子也只有一组吗？',
+ intro:'在直线 x + y = s 上找离原点最近、又满足两个下界的点。先比较原题的两组乘子，再放宽下界，观察哪几项 KKT 条件会改变。',
+ source:'改编自 2025–2026 学年第 1 学期《最优化方法》A 卷回忆版第 8 题',
+ challenge:['固定 x + y = 3、x ≥ 0、y ≥ 0，调节试探点与乘子，让四项 KKT 检查同时通过。',{s:3,l:0,r:0,x:1,nu:-1,a:0,b:1},({s,l,r,x,nu,a,b})=>{
+  if(s!==3||l!==0||r!==0)return '保持 s = 3、ℓ = r = 0。'
+  if(x!==1.5)return '沿蓝线移动试探点，先把它放在离原点最近的位置。'
+  if(a||b)return '两个下界都没有取等号，检查互补松弛对 λ₁、λ₂ 的要求。'
+  if(nu!==-1.5)return '现在只差驻点条件。令 x + ν = 0。'
+ }],
+ params:[
+  ['s','等式右端 s',1,4,.1,1],
+  ['l','下界 ℓ（x）',0,3,.1,1],
+  ['r','下界 r（y）',0,3,.1,0],
+  ['x','试探点横坐标 x',0,3,.05,1],
+  ['nu','等式乘子 ν',-3,2,.05,0],
+  ['a','下界乘子 λ₁',-1,5,.05,1],
+  ['b','下界乘子 λ₂',-1,5,.05,0]
+ ],
+ presets:[
+  ['原题 · 单点',{s:1,l:1,r:0,x:1,nu:0,a:1,b:0}],
+  ['另一组乘子',{s:1,l:1,r:0,x:1,nu:1,a:2,b:1}],
+  ['线段内部',{s:3,l:0,r:0,x:1.5,nu:-1.5,a:0,b:0}],
+  ['边界最优',{s:3,l:0,r:2,x:1,nu:-1,a:0,b:1}],
+  ['可行但非最优',{s:3,l:0,r:0,x:1,nu:-1,a:0,b:1}],
+  ['无可行点',{s:2,l:1.5,r:1,x:1,nu:-1,a:0,b:0}]
+ ],
+ drag({s},[u,v]){return {x:(u-v+s)/2}},
+ draw({s,l,r,x,nu,a,b},g){
+  const eps=1e-8,y=s-x,space=s-l-r,exists=space>=-eps,single=Math.abs(space)<eps
+  const X=clamp(s/2,l,s-r),Y=s-X,hit=exists&&Math.abs(x-X)<eps
+  const primal=x>=l-eps&&y>=r-eps,dual=a>=-eps&&b>=-eps
+  const grad=[x+nu-a,y+nu-b],products=[a*(l-x),b*(r-y)]
+  const zero=pair=>pair.every(z=>Math.abs(z)<eps)
+  const stationary=zero(grad),complementary=zero(products),ok=primal&&dual&&stationary&&complementary
+  const n=z=>Math.abs(z)<eps?'0':String(+z.toFixed(4))
+  const pair=values=>'('+values.map(n).join(', ')+')'
+  const check=(name,pass,value)=>[name+' · '+(pass?'通过':'未通过'),'<span style="font:inherit;color:'+(pass?teal:red)+'">'+value+'</span>']
+
+  const low=Math.min(-.8,s-3.5),high=Math.max(3.8,s+.5)
+  g.axes(-.8,high,low,high,{equal:true})
+  g.line([[l,r],[high,r],[high,high],[l,high]],teal,0,[],'#12a58717')
+  g.line([[l,low],[l,high]],purple,1.8,[5,4])
+  g.line([[-.8,r],[high,r]],purple,1.8,[5,4])
+  g.text([l,high],'x ≥ '+n(l),purple,12,l<.6?28:0,-10)
+  g.text([high,r],'y ≥ '+n(r),purple,12,-15,-12)
+  const radius=Math.hypot(x,y)
+  g.line(samples(180,t=>[radius*Math.cos(2*Math.PI*t),radius*Math.sin(2*Math.PI*t)]),orange,1.6,[5,5])
+  g.line([[0,0],[x,y]],orange,1.7)
+  g.line([[-1,s+1],[high,s-high]],blue,2.2)
+  if(exists){
+   g.line([[l,s-l],[s-r,r]],teal,6)
+   g.dot([X,Y],teal,hit?'P = P*':'P*',hit?10:7,-16,-17)
+  }
+  g.dot([x,y],orange,hit?'':'P',6,14,17)
+
+  const m=Math.min(X,Y)
+  const chosen='(ν, λ₁, λ₂) = '+pair([-m,X-m,Y-m])
+  const opt=exists?'P* = '+pair([X,Y])+'，最小值 '+n((X*X+Y*Y)/2)+'。':'ℓ + r &gt; s，两个下界无法同时满足。'
+  const lesson=!exists?'先增大 s 或减小下界。':
+   !primal?'试探点不在可行域内，先移到绿色标记处。':
+   !hit?'试探点可行，但还有更近的点。沿蓝线拖向 P*。':
+   !dual?'P 已最优，但两个下界乘子必须非负。等式乘子 ν 可正可负。':
+   !stationary?'P 已最优，但当前乘子无法使拉格朗日函数的梯度为零。':
+   !complementary?'P 已最优，但未取等号的下界所对应的乘子必须为零。':
+   single?'两个下界都取等号。在允许范围内，三个乘子同时增加相同的量，四项检查仍能通过。':
+   '四项同时成立，足以证明全局最优。严格凸性保证最优点唯一。'
+  return {
+   formula:'min ½(x² + y²)<br>x + y = s，x ≥ ℓ，y ≥ r<br>P = '+pair([x,y])+'，f(P) = '+n(radius*radius/2),
+   stats:[check('原始可行',primal,primal?'满足全部约束':x<l-eps&&y<r-eps?'两个下界均违反':x<l-eps?'x &lt; ℓ':'y &lt; r'),
+          check('对偶可行',dual,pair([a,b])),
+          check('驻点残差',stationary,pair(grad)),
+          check('互补乘积',complementary,pair(products))],
+   note:'<b>'+(ok?'满足 KKT。':exists?'当前未满足 KKT。':'问题不可行。')+'</b>'+opt+'<br>'+lesson,
+   warn:!ok,
+   hint:'沿蓝线拖动 P。浅绿区域满足两个下界，'+(exists?(single?'绿色圆环是唯一可行点':'粗绿线是可行线段'):'蓝线与浅绿区域不相交')+'，橙色虚线是等高线。',
+   work:'<b>① 消元找可行域。</b> 代入 y = s − x，得到 ℓ ≤ x ≤ s − r。当前区间要求 '+n(l)+' ≤ x ≤ '+n(s-r)+'。目标化为 (x − s/2)² + s²/4。'+
+    (exists?'把 s/2 投影到这个区间，即得唯一的 x*。'+opt:'区间为空，因此无最优解。')+
+    '<br><b>② 写拉格朗日函数。</b> 将两个下界改写成 ℓ − x ≤ 0 和 r − y ≤ 0。取 L = ½(x² + y²) + ν(x + y − s) + λ₁(ℓ − x) + λ₂(r − y)。'+
+    '<br><b>③ 逐项验证。</b> 原始可行要求满足题中三个约束。对偶可行要求 λ₁、λ₂ ≥ 0，ν 不限符号。驻点条件为 x + ν − λ₁ = 0、y + ν − λ₂ = 0。互补松弛要求 λ₁(ℓ − x) = λ₂(r − y) = 0。约束取等号时，乘子仍可为 0。'+
+    '<br><b>④ 求乘子。</b> 由驻点条件得到 λ₁ = x* + ν、λ₂ = y* + ν。若至少一个下界有松弛，对应乘子为零，故 ν = −min(x*, y*)。若两个下界同时取等号，任取 ν ≥ −min(x*, y*) 即可。'+
+    (exists?'<br>当前问题的一组解为 <mark>'+chosen+'</mark>。':'')+
+    '<br><b>回忆卷原题</b>　s = ℓ = 1，r = 0。唯一可行点为 (1, 0)，故最优值是 ½。所有 KKT 乘子为 (ν, λ₁, λ₂) = (t, 1 + t, t)，其中 t ≥ 0。'
+  }
+ },
+ quiz:['原题中，哪组乘子 (ν, λ₁, λ₂) 能与点 (1, 0) 一起满足 KKT？',['(−1, 0, −1)','(2, 3, 2)','(0, 0, 0)'],1,'两个下界都取等号，互补松弛自动满足。代入驻点条件得到 λ₁ = 1 + ν，λ₂ = ν。只要 ν ≥ 0 就能满足对偶可行。']
+})
+</script>
+</body></html>

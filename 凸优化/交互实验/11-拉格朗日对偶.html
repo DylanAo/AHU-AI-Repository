@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拉格朗日对偶 · 凸优化实验室</title><link rel="stylesheet" href="lab.css">
+<body><script src="lab.js"></script><script>
+lab({
+ id:11,
+ title:'换一个乘子，能把下界推多高？',
+ intro:'目标是让 x 靠近 a，同时满足 x ≥ b。先固定非负乘子 λ，对所有 x 最小化拉格朗日函数，再调整 λ，寻找最高的下界。',
+ hint:'蓝线是原目标，橙线是拉格朗日函数。拖动图中的横坐标选择 x。',
+ source:'复习笔记第 7 节 · 拉格朗日对偶与强对偶',
+ challenge:['先调 λ 找到最高下界，再调 x 让原对偶间隙为 0。',{mode:1,k:1,a:-1,b:2,x:3,l:1},({k,a,b,l,x})=>{
+  if(k!==1||a!==-1||b!==2)return '保持 k = 1、a = −1、b = 2，只调整 λ 和 x。'
+  if(l!==3)return l<3?'沿蓝色曲线向右找顶点。':'已经越过顶点，试着减小 λ。'
+  if(x!==2)return '下界已最紧！现在调节 x，找满足约束的最小值。'
+ }],
+ params:[
+  ['mode','视图',0,1,1,0],['l','乘子 λ',0,10,.05,1],['x','试探点 x',-3,5,.05,2],
+  ['a','无约束解 a',-2,2,.25,0],['b','约束下限 b',-2,3,.25,2],
+  ['k','曲率 k',.5,2,.25,1]
+ ],
+ presets:[
+  ['看原函数',{mode:0}],['看对偶函数',{mode:1}],
+  ['零间隙',{mode:1,k:1,a:0,b:2,x:2,l:2}],
+  ['约束不活跃',{mode:0,k:1,a:1,b:-1,x:1,l:0}],
+  ['不可行的 x',{mode:0,k:1,a:0,b:2,x:0,l:1}]
+ ],
+ drag(p,[x]){return p.mode?{l:x}:{x}},
+ draw({mode,l,x,a,b,k},g){
+  const f=t=>k*(t-a)**2/2,L=t=>f(t)+l*(b-t),d=t=>t*(b-a)-t*t/(2*k)
+  const sol=Math.max(a,b),best=k*(sol-a),p=f(sol),low=d(l),xl=a+l/k
+  const gap=f(x)-low,feasible=x>=b
+  if(mode){
+   const right=Math.max(3,l+.6,best*1.25+.5)
+   const floor=Math.min(0,d(right)),pad=Math.max(.4,(p-floor)*.13)
+   g.axes(-.4,right,floor-pad,p+pad,{x:'λ',y:'值'})
+   g.line([[0,p],[right,p]],teal,2,[6,5])
+   g.text([right*.76,p],'p* = '+fmt(p),teal,13,0,-15)
+   g.line(samples(180,t=>[right*t,d(right*t)]),blue,3)
+   g.line([[l,low],[l,p]],orange,2.5,[4,4])
+   g.dot([best,p],teal,'λ*',7,0,-18)
+   g.dot([l,low],orange,'d(λ)',5,0,18)
+  }else{
+   const left=Math.min(-1.5,a,b,x)-.75,right=Math.max(3,x,xl,b)+.85
+   const high=Math.max(p,f(x),L(x),f(b),1),floor=Math.min(0,low,L(x)),pad=(high-floor)*.2
+   const bot=floor-pad,top=high+pad
+   g.axes(left,right,bot,top,{x:'x',y:'值'})
+   g.line([[b,bot],[b,top],[right,top],[right,bot]],teal,0,[],'#10aa7c15')
+   g.line([[b,bot],[b,top]],teal,1.5,[6,4])
+   g.text([b,top],'x ≥ '+short(b),teal,12,24,-12)
+   for(const [fn,color] of [[f,blue],[L,orange]])g.line(samples(280,t=>{const u=left+t*(right-left);return [u,fn(u)]}),color,2.6)
+   g.line([[left,low],[right,low]],orange,1.5,[5,5])
+   g.dot([xl,low],orange,'d(λ)',6,-10,17)
+   g.dot([sol,p],teal,'最优',7,-17,-15)
+   g.line([[x,f(x)],[x,L(x)]],gray,2,[4,3])
+   g.dot([x,f(x)],feasible?blue:red,'x',5,16,4)
+  }
+  const note=(!feasible?'x 小于 b，f(x) 不能用作最优值的上界。':gap<1e-8?'可行点与对偶下界相等，已经证明两者都最优。':'原始可行点给出上界，对偶乘子给出下界。')+'<br>最优 λ* = '+short(best)+'。'+(Math.abs(l-best)<1e-8?'当前下界已达到 p*。':(l<best?'增大':'减小')+' λ，可以提高下界。')
+  return {
+   hidden:['mode'],formula:'min ½k(x − a)²，x ≥ b<br>L = ½k(x − a)² + λ(b − x)<br>d(λ) = λ(b − a) − λ²/(2k)',
+   stats:[['对偶下界 d(λ)',fmt(low,3)],['原最优值 p*',fmt(p,3)],['试探值 f(x)',fmt(f(x),3)],['当前原对偶间隙',feasible?fmt(gap,3):'x 不可行']],
+   note,warn:!feasible,
+   hint:mode?'拖动图形调 λ。蓝线是对偶函数，绿色虚线为原最优值，橙色竖线表示 p* − d(λ)。':'浅绿为可行区域。蓝线是 f，橙线是 L。拖动选 x，调 λ 观察橙线最低点。',
+   work:'<b>① 写成标准形式。</b> x ≥ b 等价于 b − x ≤ 0。取 λ ≥ 0，对可行 x 有 d(λ) ≤ L(x, λ) ≤ f(x)，这是弱对偶。<br><b>② 消去 x。</b> 固定 λ，在整个实数轴上对 L 求导。令 k(x − a) − λ = 0，得到 x(λ) = a + λ/k ≈ '+fmt(xl,3)+'，它不必可行。代回得到橙线最低值 d(λ) ≈ '+fmt(low,3)+'。<br><b>③ 最大化凹函数。</b> d′(λ) = b − a − λ/k。考虑 λ ≥ 0 得 λ* = max(0,k(b − a))，原问题 x* = max(a,b) = '+short(sol)+'。本题总能取 x &gt; b，满足 Slater 条件，且直接代入也有 d(λ*) = f(x*)。<br><b>④ 理解两个差值。</b> 当 x 可行时，f(x) − d(λ) = ½k(x − x(λ))² + λ(x − b)。两项非负，分别反映驻点条件和互补松弛。这个间隙与图中 p* − d(λ) 仅在 x 最优时相等。'
+  }
+ },
+ quiz:['若 a = 1，b = −1，k = 1，哪个乘子给出最紧的下界？',['λ = −2','λ = 0','λ = 2'],1,'无约束解已经严格满足约束，最优乘子为零。负乘子不满足对偶可行性。']
+})
+</script></body></html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>期末复习导航 · 凸优化实验室</title><link rel="stylesheet" href="lab.css">
+<style>
+.hero{margin:22px 0 26px;position:relative;isolation:isolate;overflow:hidden;background:#102f60;border-radius:20px;color:white;padding:30px 34px}
+.hero svg{position:absolute;right:0;top:0;height:100%;width:43%;z-index:-1}
+.hero h1{font-size:clamp(25px,3vw,38px);margin:8px 0 10px}
+.hero p{color:#d0e0f5;max-width:60%;margin-bottom:21px}
+.hero small{font:600 13px Consolas,sans-serif;letter-spacing:2px;color:#87dece}
+.hero a{display:inline-block;color:#143763;background:white;font-weight:bold;padding:9px 15px;border-radius:9px}
+.hero a:hover{background:#cff6ee}
+h2{font-size:20px;margin:18px 0 10px}
+.deck{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.lesson{padding:17px;color:var(--ink);transition:transform .15s,border-color .15s}
+.lesson:hover{transform:translateY(-3px);border-color:#709ef4}
+.lesson svg{display:block;width:100%;height:78px;margin-bottom:9px}
+.lesson h3{margin:0;font-size:17px}
+.lesson h3 span{color:var(--blue);margin-right:8px;font:600 18px Georgia}
+.lesson p{font-size:14px;margin:7px 0 0}
+.lesson small{display:block;margin-top:12px;color:#135fb2;font-size:12px}
+#intro a{background:white;border-radius:9px;border:1px solid var(--edge);padding:8px 12px;font-size:14px}
+#intro a:hover{border-color:var(--blue)}
+.sources{margin-top:24px;font-size:13px;border-top:1px solid var(--edge);padding-top:16px}
+@media(max-width:970px){.deck{grid-template-columns:repeat(2,1fr)}.hero svg{opacity:.6}}
+@media(max-width:680px){.hero{padding:19px}.hero p{max-width:100%}.hero svg{opacity:.14;width:100%}.lesson{padding:11px}.lesson svg{height:56px}.deck{gap:9px}.lesson h3{font-size:15px}.lesson h3 span{font-size:14px;margin-right:4px}.lesson p{font-size:13px}}
+</style>
+<body><main>
+<header><a class="brand" href="复习导航.html">凸优化实验室</a>
+<nav><a href="#intro">凸性基础</a><a href="#math">计算与证明</a><a href="#opt">综合分析</a></nav></header>
+<div class="hero">
+<svg viewBox="0 0 450 230" fill="none" aria-hidden="true">
+<defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" stroke="#aac6ff" opacity=".2"/></pattern></defs>
+<rect width="450" height="230" fill="url(#grid)"/>
+<g transform="translate(232 115) rotate(-26)" stroke="#649dff" stroke-width="1.3">
+<ellipse rx="213" ry="100"/><ellipse rx="176" ry="82"/><ellipse rx="140" ry="65"/><ellipse rx="105" ry="49"/><ellipse rx="70" ry="33"/><ellipse rx="35" ry="16"/>
+<path d="M-187 46L-128 -42L-95 33L-61 -22L-42 13L-27 -8L-13 4L0 0" stroke="#ff9958" stroke-width="3.5"/>
+<g fill="#ff9958" stroke="white" stroke-width="2"><circle cx="-187" cy="46" r="6"/><circle cx="-128" cy="-42" r="5"/><circle cx="-95" cy="33" r="5"/><circle cx="-61" cy="-22" r="5"/><circle cx="-42" cy="13" r="4"/></g><circle r="6" fill="#48debb" stroke="white" stroke-width="2"/>
+</g></svg>
+<small>期末复习　 /　13 个实验</small>
+<h1>先猜结果，再动手验证</h1>
+<p>第 06–13 页都有动手挑战。试着只改一个参数，观察图形和数值，再做页底自测。卡住时可以展开推导。</p>
+<a href="06-仿射矩阵.html">从矩阵乘法开始　→</a>
+</div>
+<h2 id="math">计算与证明</h2><div class="deck" id="calc"></div>
+<h2 id="opt">综合分析</h2><div class="deck" id="solve"></div>
+<h2>凸性基础与迭代法</h2><div class="bar" id="intro"></div>
+<p class="sources">题型参考《凸优化期末复习笔记》、2024–2025 学年《最优化方法》A 卷及 2025–2026 学年第 1 学期 A 卷考生回忆版。回忆版可能与正式试题有出入。页面中可调的参数用于扩展练习。</p>
+</main>
+<script src="lab.js"></script><script>
+const icons=[
+ '<path d="M26 18h56v52H26z" fill="#2058cf15" stroke-dasharray="5 4"/><path d="M68 70l38-60h72l-38 60z" stroke="#018576" fill="#03ae8b1f"/><circle cx="106" cy="10" r="4" fill="#e96a20" stroke="white"/>',
+ '<g transform="translate(100 42) rotate(-19)"><ellipse rx="80" ry="31"/><ellipse rx="56" ry="21"/><ellipse rx="31" ry="11"/></g><path d="M123 14l14 29" stroke="#ed6822" stroke-dasharray="4 3"/>',
+ '<path d="M65 7H135V77H65z" stroke="#aac6ec"/><circle cx="100" cy="42" r="35" fill="#2058cf0e"/><path d="M65 42L100 7L135 42L100 77Z" stroke="#008578"/><path d="M102 0l66 66" stroke="#e46523"/>',
+ '<path d="M29 7Q96 146 166 7"/><path d="M47 86L183 26" stroke="#008578"/><path d="M17 61L153 1" stroke="#e46523" stroke-dasharray="6 5"/>',
+ '<path d="M26 10L111 49L84 77H26" fill="#00857826" stroke="none"/><path d="M26 10L176 79M84 77L152 7"/><circle cx="122" cy="25" r="26" stroke="#008578"/><path d="M122 25L111 49" stroke="#e46523" stroke-dasharray="4 3"/>',
+ '<path d="M20 11H180" stroke="#008578" stroke-dasharray="5 4"/><path d="M32 78Q100 -56 168 78"/><path d="M151 11V49" stroke="#e46523"/><circle cx="151" cy="49" r="4" stroke="white" fill="#e46523"/>',
+ '<path d="M34 71L169 12" /><path d="M79 7V78M23 34H178" stroke="#936acc" stroke-dasharray="5 4"/><path d="M79 51L119 34" stroke="#008578" stroke-width="5"/><circle cx="79" cy="51" r="6" fill="#e46523" stroke="white"/>',
+ '<path d="M32 71L170 12" stroke="#008578"/><path d="M25 42H176M25 12H176M25 71H176" stroke="#92afd3" stroke-dasharray="4 5"/><circle cx="46" cy="65" r="6" fill="#2058cf"/><circle cx="154" cy="19" r="6" fill="#ed6822" stroke="#ed6822"/>'
+]
+const lessons=[
+ ['改变 A 的一个元素，哪个顶点会动？把图形压成线段，看看行列式。','矩阵乘法 · 齐次坐标'],
+ ['让混合项逐渐增大，找到椭圆变成平行线的临界值。','回忆版第 2 题 · 判断凸性'],
+ ['把圆盘换成菱形，同一个线性目标还会在哪里取到最大值？','范数 · 支撑线'],
+ ['改变斜率，在图上找到共轭值。试试上确界存在却取不到的情形。','A 卷第 3 题 · 分段求解'],
+ ['拖动目标中心，比较垂足、顶点和可行域内部的解。','A 卷第 7 题 · 几何求解'],
+ ['调节乘子，让对偶下界尽量靠近原问题的最优值。','弱对偶 · 强对偶'],
+ ['判断四个条件是否同时成立，找出同一个解的不同乘子。','回忆版第 8 题 · 验证最优性'],
+ ['改变惩罚系数，观察两个样本的松弛量和乘子上界。','回忆版第 7 题 · 两样本简化']
+]
+lessons.forEach(([prompt,tag],i)=>{
+ const n=i+6
+ $(i<4?'calc':'solve').innerHTML+='<a class="lesson" href="'+chapter(n)+'"><svg viewBox="0 0 200 84" stroke="#2058cf" stroke-width="2.2" fill="none" aria-hidden="true">'+icons[i]+'</svg><h3><span>'+number(n)+'</span>'+chapters[n]+'</h3><p>'+prompt+'</p><small>'+tag+'　→</small></a>'
+})
+for(let i=1;i<=5;i++)$('intro').innerHTML+='<a href="'+chapter(i)+'">'+number(i)+' '+chapters[i]+'</a>'
+$('intro').innerHTML+='<a href="梯度迭代法.html">三维梯度下降 ↗</a>'
+</script></body></html>

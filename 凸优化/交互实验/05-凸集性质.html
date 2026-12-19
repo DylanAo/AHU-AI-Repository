@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>凸集性质 · 凸性实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#152c48;font:15px/1.65 "Microsoft YaHei",sans-serif}main{max-width:1280px;padding:20px 4%;margin:auto}
+header,nav,.row,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #d7e1ef;padding-bottom:15px}header b{font-size:18px}header b:before{content:'∩';display:inline-grid;place-items:center;background:#2058cf;color:white;border-radius:10px;width:36px;height:36px;font:bold 28px Georgia;margin-right:10px}
+a{text-decoration:none;color:#48617e}nav a,button,footer a{font:inherit;font-size:14px;padding:7px 13px;border:1px solid transparent;border-radius:9px;cursor:pointer}nav a:hover,button:hover,footer a:hover{background:#e2efff}button,footer a{background:white;color:inherit;border-color:#d4dfea}
+.active,button.active:hover{color:white;background:#2058cf}
+h1{font-size:clamp(23px,3vw,32px);margin:20px 0 4px;letter-spacing:1px}h1 span{color:#2058cf;margin-right:12px;font-family:Georgia}p{margin:4px 0 16px;color:#48617e}
+article{display:grid;grid-template-columns:minmax(0,1fr) 342px;border:1px solid #d5e1ef;background:white;border-radius:19px;overflow:hidden;box-shadow:0 12px 35px #24457909}
+section{background:linear-gradient(140deg,#fff,#f0f6ff);display:flex;flex-direction:column;padding:16px;min-width:0}
+.bar{justify-content:flex-start;gap:6px}
+canvas{display:block;width:100%;height:0;flex:1;min-height:372px;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+aside{border-left:1px solid #dbe5f0;padding:22px}
+h2{font-size:17px;margin:0 0 6px}
+#eq{font:18px/1.6 Georgia,"Microsoft YaHei",serif;color:#174eba;overflow-wrap:anywhere}
+label{display:block;margin:13px 0 0}output{font:bold 16px Consolas;color:#1c58c9}input{display:block;width:100%;accent-color:#2058cf;margin:9px 0 14px}
+#read{margin:16px 0;padding:13px;background:#e7f7f2;color:#08675a;border-radius:10px;font-size:14px}#read.bad{background:#ffede8;color:#aa391e}#read b{display:block;font-size:16px}
+#hint{text-align:center;font-size:13px;color:#4b6586}
+#why{font-size:14px;border-top:1px solid #dde6f0;padding-top:13px}
+footer{margin:16px 0;color:#47617f;font-size:14px}footer a{color:#2058cf}
+details{background:white;border:1px solid #dbe5ef;border-radius:12px;padding:12px 17px;margin:10px 0}summary{cursor:pointer;font-weight:bold}details p{margin:10px 0}
+@media(max-width:890px){article{grid-template-columns:100%}aside{border:0}nav{gap:4px}nav a,button{font-size:13px;padding:6px 8px}section{padding:10px}canvas{min-height:clamp(315px,74vw,435px)}main{padding:12px 3%}}
+</style>
+<main><header><b>凸性实验室</b><nav id="nav"><a href="复习导航.html" style="color:#2058cf;border-color:#cbdaf0">全部实验</a></nav></header>
+<h1><span>05</span>哪些操作能保持凸性？</h1><p>从连接两点出发，看看多个点如何生成凸包，两个凸集如何组合，以及图形变形后是否仍然凸。</p>
+<article><section><div class="bar" id="choices"></div><canvas id="plot" aria-label="凸集性质交互图"></canvas><div id="hint">拖动蓝点 A、B　·　移动 λ 让 P 沿线段行走</div></section>
+<aside><h2 id="title"></h2><div id="eq"></div><div id="controls"></div><div id="actions" class="bar"></div><div id="read" aria-live="polite"></div><div id="why"></div></aside></article>
+<footer><span>试一试　切换交集和并集，观察同一对圆盘。</span><a id="next"></a></footer>
+<details><summary>想一想　凸集一定是封闭的、有界的吗？</summary><p>都不一定。例如开圆盘不含边界，却仍然是凸集。半平面可以无限延伸，也仍然是凸集。凸性只要求任意两个集合内的点之间的整条线段都属于集合。</p></details>
+</main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('plot'),c=canvas.getContext('2d')
+const names=['凸集','凸函数','三维上图集','下水平集','凸集性质'],page=5-1
+const link=i=>'0'+(i+1)+'-'+names[i]+'.html'
+names.forEach((n,i)=>$('nav').innerHTML+='<a class="'+(i===page?'active':'')+'" href="'+link(i)+'">0'+(i+1)+' '+n+'</a>')
+$('next').href='06-仿射矩阵.html';$('next').textContent='下一站　仿射矩阵 →'
+const blue='#2058cf',teal='#008578',red='#d84b25',ink='#183655',orange='#ed681f',gray='#647e9c',pi=Math.PI
+let W,H,k=0,drag=null,frame=0
+const fmt=x=>(Math.abs(x)<.00001?0:x).toFixed(2),mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t)),clip=(x,l,r)=>Math.min(r,Math.max(l,x))
+const samples=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
+function line(ps,color=ink,width=2,dash=[],fill=''){
+ c.beginPath();for(const p of ps)c.lineTo(...p)
+ if(fill){c.fillStyle=fill;c.fill()}
+ c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([])
+}
+function text(p,str,color=ink,size=14){
+ c.font='bold '+size+'px "Microsoft YaHei",sans-serif';c.textAlign='center';c.textBaseline='middle'
+ const m=c.measureText(str).width/2+3,x=clip(p[0],m,W-m),y=clip(p[1],10,H-10)
+ c.strokeStyle='#f8fbff';c.lineWidth=4;c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
+}
+function dot(p,color=blue,str='',r=7,dy=-20){
+ c.beginPath();c.arc(...p,r,0,2*pi);c.fillStyle=color;c.fill();c.strokeStyle='white';c.lineWidth=2;c.stroke()
+ if(str)text([p[0],p[1]+dy],str,color)
+}
+function button(parent,name,fn){
+ let b=document.createElement('button');b.textContent=name;b.onclick=fn;$(parent).append(b);return b
+}
+const action=(name,fn)=>button('actions',name,fn)
+const val=id=>+$(id).value
+function slider(id,name,min,max,step,value){
+ $('controls').insertAdjacentHTML('beforeend','<label><span class="row">'+name+'<output id="'+id+'v"></output></span><input aria-label="'+name+'" type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>')
+ $(id).oninput=()=>{stop();draw()}
+}
+function report(title,eq,verdict,data,why,bad=false){
+ $('title').textContent=title;$('eq').textContent=eq
+ $('read').className=bad?'bad':'';$('read').innerHTML='<b>'+verdict+'</b>'+data;$('why').innerHTML=why
+}
+function stop(){cancelAnimationFrame(frame);if($('play'))$('play').textContent='▶ 扫描'}
+function scan(id){
+ const b=action('▶ 扫描',()=>{
+ if(b.textContent==='暂停'){stop();return}
+ b.textContent='暂停';const start=performance.now(),el=$(id)
+ function tick(now){let t=Math.min(1,(now-start)/5500);el.value=mix(+el.min,+el.max,t);draw();if(t<1)frame=requestAnimationFrame(tick);else stop()}
+ frame=requestAnimationFrame(tick)
+ });b.id='play'
+}
+function choose(i){
+ stop();k=i;Array.from($('choices').children).forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',i===j)})
+ init();draw()
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=window.devicePixelRatio||1
+ if(!w||!h)return
+ if(W!==w||H!==h||canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+  W=w;H=h
+  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+  c.setTransform(d,0,0,d,0,0);c.lineJoin='round';c.lineCap='round'
+ }
+ c.clearRect(0,0,W,H)
+ document.querySelectorAll('input').forEach(el=>$(el.id+'v').textContent=el.id==='angle'?el.value+'°':fmt(+el.value))
+ render()
+}
+let X,Y,inv
+function axes(x0,x1,y0,y1,equal=false){
+ let sx=(W-50)/(x1-x0),sy=(H-54)/(y1-y0)
+ if(equal)sx=sy=Math.min(sx,sy)
+ X=x=>W/2+(x-(x0+x1)/2)*sx;Y=y=>H/2-(y-(y0+y1)/2)*sy
+ inv=([u,v])=>[(u-W/2)/sx+(x0+x1)/2,(H/2-v)/sy+(y0+y1)/2]
+ for(let x=Math.ceil(x0);x<=x1;x++){
+ line([[X(x),Y(y0)],[X(x),Y(y1)]],x?'#dce6f2':gray,1)
+ if(x)text([X(x),Y(0)+15],x,gray,11)
+ }
+ for(let y=Math.ceil(y0);y<=y1;y++){
+ line([[X(x0),Y(y)],[X(x1),Y(y)]],y?'#dce6f2':gray,1)
+ if(y)text([X(0)-15,Y(y)],y,gray,11)
+ }
+ text([X(x1)+12,Y(0)],'x',gray);text([X(0),Y(y1)-13],'y',gray)
+}
+const xy=([x,y])=>[X(x),Y(y)]
+function nearest(p,ps){let ds=ps.map(q=>Math.hypot(q[0]-p[0],q[1]-p[1]));return Math.min(...ds)<26?ds.indexOf(Math.min(...ds)):null}
+const local=e=>[e.offsetX,e.offsetY]
+canvas.onpointerdown=e=>{stop();canvas.setPointerCapture(e.pointerId);drag=begin(local(e))}
+canvas.onpointermove=e=>{if(drag!==null){move(local(e));draw()}}
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null
+const labels=['凸组合','交集','并集','仿射变换','直线截面']
+let points,distance=1.8,ring=true
+function init(){
+ $('controls').replaceChildren();$('actions').replaceChildren()
+ if(k===0){
+ points=[[-1.9,-1.15],[1.65,-.9],[.45,1.65]]
+ slider('t','先从 A 走向 B',0,1,.01,.45)
+ slider('u','再从 Q 走向 C',0,1,.01,.35)
+ $('hint').textContent='拖动 A、B、C 改变凸包　·　滑动两次，定位 P'
+ }else if(k<3){
+ slider('t','两圆心距离 d',0,3.6,.01,distance)
+ action('相切',()=>{stop();$('t').value=3;draw()})
+ $('hint').textContent='拖动右侧圆心，或切换交集与并集对照观察'
+ }else if(k===3){
+ slider('t','纵向缩放 s',-1,1.5,.01,.65)
+ slider('u','水平错切 a',-1,1,.01,.55)
+ action('压成线段',()=>{stop();$('t').value=0;draw()})
+ $('hint').textContent='蓝色虚线是原图形　·　绿色是变换后的图形'
+ }else{
+ slider('t','水平直线高度 h',-2.3,2.3,.01,.45)
+ action(ring?'换成圆盘':'换成圆环',e=>{ring=!ring;e.target.textContent=ring?'换成圆盘':'换成圆环';draw()})
+ $('hint').textContent='上下拖动橙色直线　·　粗绿线表示集合与直线的交集'
+ }
+ scan('t')
+ action('重置',()=>{distance=1.8;ring=true;choose(k)})
+ canvas.style.cursor=k===3?'default':'grab'
+}
+function begin(p){
+ if(k===0)return nearest(p,points.map(xy))
+ if(k===3)return null
+ if(k===4)move(p)
+ draw();return true
+}
+function move(p){
+ const [x,y]=inv(p)
+ if(k===0)points[drag]=[clip(x,-2.4,2.4),clip(y,-1.9,1.9)]
+ else $('t').value=k===4?y:2*Math.abs(x)
+}
+function circle(x,r){
+ c.moveTo(X(x+r),Y(0));c.arc(X(x),Y(0),X(r)-X(0),0,2*pi)
+}
+function render(){
+ const t=val('t')
+ if(k===0){
+ axes(-2.65,2.65,-2.15,2.15,true)
+ const [A,B,C]=points,u=val('u'),Q=blend(A,B,t),P=blend(Q,C,u)
+ line([...points,A].map(xy),blue,2,[],'#3f8dfa26')
+ line([Q,C].map(xy),teal,2,[6,4])
+ points.forEach((p,i)=>dot(xy(p),blue,'ABC'[i],8))
+ dot(xy(Q),teal,'Q',6,20);dot(xy(P),orange,'P',7)
+ report('有限个点的凸组合','P = αA + βB + γC','P 始终在三个点的凸包里','α = '+fmt((1-t)*(1-u))+'，β = '+fmt(t*(1-u))+'，γ = '+fmt(u)+'<br>三个权重非负，和为 1。','先在 AB 上取 Q，再在 QC 上取 P。只要 A、B、C 属于同一个凸集，这两次连线就都留在集合中。<br><br>重复这个过程可推广到任意有限个点。所有凸组合构成的集合叫作<b>凸包</b>，它是包含这些点的最小凸集。')
+ }else if(k<3){
+ distance=t
+ axes(-3.55,3.55,-2,2,true)
+ const d=t/2,r=1.5,join=k===2
+ for(const sign of [-1,1]){
+ c.beginPath();circle(sign*d,r);c.strokeStyle=sign<0?blue:'#8253c6';c.lineWidth=2;c.stroke()
+ if(join){c.fillStyle='#24b99c36';c.fill()}
+ dot(xy([sign*d,0]),sign<0?blue:'#8253c6','',5)
+ }
+ if(!join){
+ c.save();c.beginPath();circle(-d,r);c.clip();c.beginPath();circle(d,r);c.fillStyle='#19b59260';c.fill();c.restore()
+ if(d<r){
+ const y=Math.sqrt(r*r-d*d)*.78
+ line([xy([0,-y]),xy([0,y])],teal,4)
+ dot(xy([0,y]),teal,'A');dot(xy([0,-y]),teal,'B',7,20)
+ }else if(d===r)dot(xy([0,0]),teal,'P')
+ else text([W/2,Y(.8)],'∅',gray,20)
+ report('任意多个凸集的交集仍凸','C ∩ D = { x | x ∈ C 且 x ∈ D }',d<r?'绿色公共部分是凸集':d===r?'只剩一个点，仍是凸集':'交集为空集，仍是凸集','两圆盘的半径都是 1.5。圆心距离为 '+fmt(t)+'。','从交集中任取两点，它们同时属于每一个集合。每个集合都凸，所以整条线段也同时属于每一个集合。<br><br>这解释了为什么同时满足多个凸约束的可行域仍然凸。')
+ }else{
+ const y=r,gap=d>0
+ line([xy([-d,y]),xy([d,y])],red,3,[6,4])
+ if(gap){dot(xy([-d,y]),blue,'A',7);dot(xy([d,y]),'#8253c6','B',7)}
+ dot(xy([0,y]),gap?red:teal,'P',5,20)
+ report('两个凸集的并集未必凸','C ∪ D = { x | x ∈ C 或 x ∈ D }',gap?'中点 P 落在两个圆盘之外':'圆盘重合，并集是凸集',gap?'P 到两个圆心的距离均为 √(1.5² + (d/2)²) > 1.5。':'试着增大圆心距离。','A、B 分别是两个等半径圆盘的最高点。只要圆心分开，它们连线的中点就不在并集中。<br><br>并集也可能凸。例如一个凸集完全包含另一个时，并集就是较大的凸集。',gap)
+ }
+ }else if(k===3){
+ axes(-3,3,-2.2,2.2,true)
+ const a=val('u'),map=([x,y])=>[x+a*y+.45,t*y]
+ const box=[[-1.3,-1],[1.3,-1],[1.3,1],[-1.3,1],[-1.3,-1]]
+ line(box.map(xy),blue,2,[6,5]);line(box.map(map).map(xy),teal,t===0?5:2,[],'#14ac9330')
+ const seg=[[-1,.7],[1,-.6]]
+ line(seg.map(xy),blue,2,[5,5]);line(seg.map(map).map(xy),orange,3)
+ seg.forEach((p,i)=>{dot(xy(p),blue,'AB'[i],6);dot(xy(map(p)),orange,'AB'[i]+'′',6,20)})
+ report('仿射变换保持凸性','T(x, y) = (x + ay + 0.45, sy)',t===0?'压成线段后仍然凸':'变换后的平行四边形仍然凸','橙色线段是蓝色线段的像。','仿射变换可以平移、缩放、错切，也可以把图形压到更低维。它保持凸组合，即<br><br>T((1−λ)A + λB) = (1−λ)T(A) + λT(B)。<br><br>因此两端点变换后，连接它们的整条线段仍在像集中。')
+ }else{
+ axes(-2.75,2.75,-2.45,2.45,true)
+ c.beginPath();circle(0,2);if(ring)circle(0,1)
+ c.fillStyle='#3f8dfa26';c.fill('evenodd');c.strokeStyle=blue;c.lineWidth=2;c.stroke()
+ line([xy([-2.6,t]),xy([2.6,t])],orange,2)
+ const y=Math.abs(t),r=Math.sqrt(Math.max(0,4-y*y)),l=Math.sqrt(Math.max(0,1-y*y)),split=ring&&y<1
+ if(y<=2)for(const [a,b] of split?[[-r,-l],[l,r]]:[[-r,r]]){
+ line([xy([a,t]),xy([b,t])],teal,6);for(const x of [a,b])dot(xy([x,t]),teal,'',5)
+ }
+ if(split)line([xy([-l,t]),xy([l,t])],red,3,[5,5])
+ report('用直线检验凸性','当前集合为'+(ring?'圆环':'圆盘')+'，直线 y = '+fmt(t),split?'交集断成两段，圆环非凸':y>2?'交集是空集':y===2?'交集是一个点':'交集是一条线段',split?'红色虚线穿过中间的孔。':'这条直线没有给出反例。','一个集合是凸集，当且仅当它与<b>任意直线</b>的交集都是凸集。沿直线看，非空交集不能有缺口。<br><br>这里只扫描水平线。找到一条反例就够了，但只检查水平方向无法证明一般集合是凸集。',split)
+ }
+}
+labels.forEach((name,i)=>button('choices',name,()=>choose(i)))
+choose(0)
+new ResizeObserver(draw).observe(canvas)
+window.addEventListener('resize',draw)
+window.addEventListener('pageshow',draw)
+document.addEventListener('visibilitychange',draw)
+</script></html>
