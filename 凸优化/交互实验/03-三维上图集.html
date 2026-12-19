@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三维上图集 · 凸性实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#152c48;font:15px/1.65 "Microsoft YaHei",sans-serif}main{max-width:1280px;padding:20px 4%;margin:auto}
+header,nav,.row,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #d7e1ef;padding-bottom:15px}header b{font-size:18px}header b:before{content:'∩';display:inline-grid;place-items:center;background:#2058cf;color:white;border-radius:10px;width:36px;height:36px;font:bold 28px Georgia;margin-right:10px}
+a{text-decoration:none;color:#48617e}nav a,button,footer a{font:inherit;font-size:14px;padding:7px 13px;border:1px solid transparent;border-radius:9px;cursor:pointer}nav a:hover,button:hover,footer a:hover{background:#e2efff}button,footer a{background:white;color:inherit;border-color:#d4dfea}
+.active,button.active:hover{color:white;background:#2058cf}
+h1{font-size:clamp(23px,3vw,32px);margin:20px 0 4px;letter-spacing:1px}h1 span{color:#2058cf;margin-right:12px;font-family:Georgia}p{margin:4px 0 16px;color:#48617e}
+article{display:grid;grid-template-columns:minmax(0,1fr) 342px;border:1px solid #d5e1ef;background:white;border-radius:19px;overflow:hidden;box-shadow:0 12px 35px #24457909}
+section{background:linear-gradient(140deg,#fff,#f0f6ff);display:flex;flex-direction:column;padding:16px;min-width:0}
+.bar{justify-content:flex-start;gap:6px}
+canvas{display:block;width:100%;height:0;flex:1;min-height:372px;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+aside{border-left:1px solid #dbe5f0;padding:22px}
+h2{font-size:17px;margin:0 0 6px}
+#eq{font:18px/1.6 Georgia,"Microsoft YaHei",serif;color:#174eba;overflow-wrap:anywhere}
+label{display:block;margin:13px 0 0}output{font:bold 16px Consolas;color:#1c58c9}input{display:block;width:100%;accent-color:#2058cf;margin:9px 0 14px}
+#read{margin:16px 0;padding:13px;background:#e7f7f2;color:#08675a;border-radius:10px;font-size:14px}#read.bad{background:#ffede8;color:#aa391e}#read b{display:block;font-size:16px}
+#hint{text-align:center;font-size:13px;color:#4b6586}
+#why{font-size:14px;border-top:1px solid #dde6f0;padding-top:13px}
+footer{margin:16px 0;color:#47617f;font-size:14px}footer a{color:#2058cf}
+details{background:white;border:1px solid #dbe5ef;border-radius:12px;padding:12px 17px;margin:10px 0}summary{cursor:pointer;font-weight:bold}details p{margin:10px 0}
+@media(max-width:890px){article{grid-template-columns:100%}aside{border:0}nav{gap:4px}nav a,button{font-size:13px;padding:6px 8px}section{padding:10px}canvas{min-height:clamp(315px,74vw,435px)}main{padding:12px 3%}}
+</style>
+<main><header><b>凸性实验室</b><nav id="nav"><a href="复习导航.html" style="color:#2058cf;border-color:#cbdaf0">全部实验</a></nav></header>
+<h1><span>03</span>把曲面上方的空间也算进去</h1><p>上图集 epi f = { (x, y, z) | z ≥ f(x, y) }。把两端抬离曲面，再看连接它们的线段会不会穿到曲面下方。</p>
+<article><section><div class="bar" id="choices"></div><canvas id="plot" aria-label="三维上图集交互图"></canvas><div id="hint">拖动旋转　·　正对截面可看清高度差　·　俯视可看方向</div></section>
+<aside><h2 id="title"></h2><div id="eq"></div><div id="controls"></div><div id="actions" class="bar"></div><div id="read" aria-live="polite"></div><div id="why"></div></aside></article>
+<footer><span>试一试　选马鞍面，正对截面，把方向从 90° 调到 0°。</span><a id="next"></a></footer>
+<details><summary>想一想　为什么只看曲面上的点还不够？</summary><p>凸函数的图像本身未必是凸集。例如抛物线上两个不同点之间的弦通常悬在图像上方。把上方空间也包含进来，弦才落在集合里。反过来，上图集若凸，取边界上任意两个点，就得到凸函数的弦线不等式。</p></details>
+</main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('plot'),c=canvas.getContext('2d')
+const names=['凸集','凸函数','三维上图集','下水平集','凸集性质'],page=3-1
+const link=i=>'0'+(i+1)+'-'+names[i]+'.html'
+names.forEach((n,i)=>$('nav').innerHTML+='<a class="'+(i===page?'active':'')+'" href="'+link(i)+'">0'+(i+1)+' '+n+'</a>')
+$('next').href=link((page+1)%names.length);$('next').textContent=(page===names.length-1?'回到':'下一站')+'　'+names[(page+1)%names.length]+' →'
+const blue='#2058cf',teal='#008578',red='#d84b25',ink='#183655',orange='#ed681f',gray='#647e9c',pi=Math.PI
+let W,H,k=0,drag=null,frame=0
+const fmt=x=>(Math.abs(x)<.00001?0:x).toFixed(2),mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t)),clip=(x,l,r)=>Math.min(r,Math.max(l,x))
+const samples=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
+function line(ps,color=ink,width=2,dash=[],fill=''){
+ c.beginPath();for(const p of ps)c.lineTo(...p)
+ if(fill){c.fillStyle=fill;c.fill()}
+ c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([])
+}
+function text(p,str,color=ink,size=14){
+ c.font='bold '+size+'px "Microsoft YaHei",sans-serif';c.textAlign='center';c.textBaseline='middle'
+ const m=c.measureText(str).width/2+3,x=clip(p[0],m,W-m),y=clip(p[1],10,H-10)
+ c.strokeStyle='#f8fbff';c.lineWidth=4;c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
+}
+function dot(p,color=blue,str='',r=7,dy=-20){
+ c.beginPath();c.arc(...p,r,0,2*pi);c.fillStyle=color;c.fill();c.strokeStyle='white';c.lineWidth=2;c.stroke()
+ if(str)text([p[0],p[1]+dy],str,color)
+}
+function button(parent,name,fn){
+ let b=document.createElement('button');b.textContent=name;b.onclick=fn;$(parent).append(b);return b
+}
+const action=(name,fn)=>button('actions',name,fn)
+const val=id=>+$(id).value
+function slider(id,name,min,max,step,value){
+ $('controls').insertAdjacentHTML('beforeend','<label><span class="row">'+name+'<output id="'+id+'v"></output></span><input aria-label="'+name+'" type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>')
+ $(id).oninput=()=>{stop();draw()}
+}
+function report(title,eq,verdict,data,why,bad=false){
+ $('title').textContent=title;$('eq').textContent=eq
+ $('read').className=bad?'bad':'';$('read').innerHTML='<b>'+verdict+'</b>'+data;$('why').innerHTML=why
+}
+function stop(){cancelAnimationFrame(frame);if($('play'))$('play').textContent='▶ 扫描'}
+function scan(id){
+ const b=action('▶ 扫描',()=>{
+ if(b.textContent==='暂停'){stop();return}
+ b.textContent='暂停';const start=performance.now(),el=$(id)
+ function tick(now){let t=Math.min(1,(now-start)/5500);el.value=mix(+el.min,+el.max,t);draw();if(t<1)frame=requestAnimationFrame(tick);else stop()}
+ frame=requestAnimationFrame(tick)
+ });b.id='play'
+}
+function choose(i){
+ stop();k=i;Array.from($('choices').children).forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',i===j)})
+ init();draw()
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=window.devicePixelRatio||1
+ if(!w||!h)return
+ if(W!==w||H!==h||canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+  W=w;H=h
+  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+  c.setTransform(d,0,0,d,0,0);c.lineJoin='round';c.lineCap='round'
+ }
+ c.clearRect(0,0,W,H)
+ document.querySelectorAll('input').forEach(el=>$(el.id+'v').textContent=el.id==='angle'?el.value+'°':fmt(+el.value))
+ render()
+}
+let X,Y,inv
+function axes(x0,x1,y0,y1,equal=false){
+ let sx=(W-50)/(x1-x0),sy=(H-54)/(y1-y0)
+ if(equal)sx=sy=Math.min(sx,sy)
+ X=x=>W/2+(x-(x0+x1)/2)*sx;Y=y=>H/2-(y-(y0+y1)/2)*sy
+ inv=([u,v])=>[(u-W/2)/sx+(x0+x1)/2,(H/2-v)/sy+(y0+y1)/2]
+ for(let x=Math.ceil(x0);x<=x1;x++){
+ line([[X(x),Y(y0)],[X(x),Y(y1)]],x?'#dce6f2':gray,1)
+ if(x)text([X(x),Y(0)+15],x,gray,11)
+ }
+ for(let y=Math.ceil(y0);y<=y1;y++){
+ line([[X(x0),Y(y)],[X(x1),Y(y)]],y?'#dce6f2':gray,1)
+ if(y)text([X(0)-15,Y(y)],y,gray,11)
+ }
+ text([X(x1)+12,Y(0)],'x',gray);text([X(0),Y(y1)-13],page?'f(x)':'y',gray)
+}
+const xy=([x,y])=>[X(x),Y(y)]
+function nearest(p,ps){let ds=ps.map(q=>Math.hypot(q[0]-p[0],q[1]-p[1]));return Math.min(...ds)<26?ds.indexOf(Math.min(...ds)):null}
+const local=e=>[e.offsetX,e.offsetY]
+canvas.onpointerdown=e=>{stop();canvas.setPointerCapture(e.pointerId);drag=begin(local(e))}
+canvas.onpointermove=e=>{if(drag!==null){move(local(e));draw()}}
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null
+const labels=['圆碗','狭谷','马鞍面']
+let yaw,pitch,side
+slider('angle','截面方向 θ',0,180,1,0)
+slider('lift','端点抬高量 h',0,1.5,.01,0)
+slider('t','线段位置 λ',0,1,.01,.5)
+action('三维',()=>{side=false;yaw=-.48;pitch=.54;draw()})
+action('俯视',()=>{side=false;yaw=0;pitch=pi/2;draw()})
+action('正对截面',()=>{side=true;draw()})
+function init(){
+ yaw=-.48;pitch=.54;side=false
+ $('angle').value=k===2?90:0;$('t').value=.5;$('lift').value=0
+}
+function begin(p){side=false;return [p,yaw,pitch]}
+function move(p){yaw=drag[1]+(p[0]-drag[0][0])*.01;pitch=clip(drag[2]+(p[1]-drag[0][1])*.009,0,pi/2)}
+function render(){
+ const theta=val('angle')*pi/180,h=val('lift'),t=val('t'),u=Math.cos(theta),v=Math.sin(theta)
+ if(side){yaw=-theta;pitch=0}
+ const [a,b]=[[1,1],[.6,6],[1,-1]][k],f=(x,y)=>(a*x*x+b*y*y)/2,D=a*u*u+b*v*v
+ const co=Math.cos(yaw),si=Math.sin(yaw),s=Math.sin(pitch),q=Math.cos(pitch)
+ const zs=[1.05,.48,1.04][k]
+ const roof=Math.max(1.125*D+h+.4,2/zs)
+ const base=side?1.5*Math.abs(u*si+v*co)*s:1.55*s
+ const high=Math.max(base+q*zs*1.21*Math.max(a,b),1.5*Math.abs(u*si+v*co)*s+q*zs*roof)
+ const low=base+q*zs*1.21*Math.max(0,-b)
+ const scale=Math.min((W-52)/3.8,(H-82)/(high+low))
+ function proj([x,y,z]){
+ return [W/2+scale*(x*co-y*si),H/2+scale*((high-low)/2-(x*si+y*co)*s-z*zs*q)]
+ }
+ const pos=r=>[r*u,r*v,D*r*r/2],A=pos(-1.3),B=pos(1.3)
+ A[2]+=h;B[2]+=h
+ const P=blend(A,B,t),F=pos(1.3*(2*t-1)),gap=P[2]-F[2],ok=gap>=-1e-9
+ if(!side){
+ for(let i=0;i<3;i++){
+ const p=[0,0,0];p[i]=i===2?2.1/zs:1.86
+ const j=proj(p),o=proj([0,0,0])
+ if(Math.hypot(j[0]-o[0],j[1]-o[1])>10){line([o,j],gray,1.5);text(j,'xyz'[i],ink)}
+ }
+ const faces=[]
+ function node(r,j){
+ let x=1.55*r*Math.cos(j*pi/28),y=1.55*r*Math.sin(j*pi/28),z=f(x,y)
+ return {p:proj([x,y,z]),depth:(x*si+y*co)*q-z*zs*s,z}
+ }
+ let prev=samples(56,()=>node(0,0))
+ for(let i=1;i<=22;i++){
+ const row=samples(56,r=>node(i/22,r*56))
+ for(let j=0;j<56;j++){
+ const cell=[prev[j],prev[j+1],row[j+1],row[j]]
+ faces.push({points:cell.map(n=>n.p),z:row[j].z,depth:cell.reduce((d,n)=>d+n.depth,0)})
+ }
+ prev=row
+ }
+ faces.sort((a,b)=>b.depth-a.depth)
+ for(const face of faces)line([...face.points,face.points[0]],'#18708f44',.8,[],face.z<0?'#9778d966':'#33b8e156')
+ }
+ const cut=samples(100,r=>proj(pos(3*r-1.5)))
+ const top=r=>proj([r*u,r*v,roof])
+ const area=[...cut,top(1.5),top(-1.5),cut[0]]
+ line(area,'#009b8338',1,[],'#00b38b20')
+ if(side){text(top(0),'上图集的截面',teal);line([proj([-1.6*u,-1.6*v,0]),proj([1.6*u,1.6*v,0])],gray,1,[5,4])}
+ line(cut,blue,3)
+ for(let p of [A,B])line([proj(p),proj([p[0],p[1],p[2]-h])],gray,2,[4,3])
+ line([proj(A),proj(B)],orange,3)
+ line([proj(P),proj(F)],ok?teal:red,4,[4,3])
+ dot(proj(A),orange,'A');dot(proj(B),orange,'B');dot(proj(F),blue,'',5);dot(proj(P),ok?teal:red,'P',6,20)
+ text([W/2,H-12],'蓝线为截面曲线　橙线连接上图集中的两点',gray,12)
+ report(labels[k]+' · '+(k===2?'非凸函数':'强凸函数'),['f = (x² + y²)/2','f = 0.3x² + 3y²','f = (x² − y²)/2'][k],ok?'P 在上图集内（含边界）':'P 低于曲面，构成反例','P 的高度 − 曲面高度 = '+fmt(gap)+'<br>沿截面的二阶导数 = '+fmt(D),['各个方向的二阶导数都是 1。','方向从 0° 转到 90°，二阶导数从 0.6 变为 6。两者都为正，所以狭谷仍然强凸。','沿 x 方向向上弯，沿 y 方向向下弯。取 θ = 90°、h = 0 就能找到反例。'][k]+'<br><br>上图集包含曲面及其上方的所有点。绿色只画出其中一个竖直截面。函数凸，当且仅当上图集凸。',!ok)
+}
+
+labels.forEach((name,i)=>button('choices',name,()=>choose(i)))
+action('重置',()=>choose(k))
+choose(0)
+new ResizeObserver(draw).observe(canvas)
+window.addEventListener('resize',draw)
+window.addEventListener('pageshow',draw)
+document.addEventListener('visibilitychange',draw)
+</script></html>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下水平集 · 凸性实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#152c48;font:15px/1.65 "Microsoft YaHei",sans-serif}main{max-width:1280px;padding:20px 4%;margin:auto}
+header,nav,.row,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #d7e1ef;padding-bottom:15px}header b{font-size:18px}header b:before{content:'∩';display:inline-grid;place-items:center;background:#2058cf;color:white;border-radius:10px;width:36px;height:36px;font:bold 28px Georgia;margin-right:10px}
+a{text-decoration:none;color:#48617e}nav a,button,footer a{font:inherit;font-size:14px;padding:7px 13px;border:1px solid transparent;border-radius:9px;cursor:pointer}nav a:hover,button:hover,footer a:hover{background:#e2efff}button,footer a{background:white;color:inherit;border-color:#d4dfea}
+.active,button.active:hover{color:white;background:#2058cf}
+h1{font-size:clamp(23px,3vw,32px);margin:20px 0 4px;letter-spacing:1px}h1 span{color:#2058cf;margin-right:12px;font-family:Georgia}p{margin:4px 0 16px;color:#48617e}
+article{display:grid;grid-template-columns:minmax(0,1fr) 342px;border:1px solid #d5e1ef;background:white;border-radius:19px;overflow:hidden;box-shadow:0 12px 35px #24457909}
+section{background:linear-gradient(140deg,#fff,#f0f6ff);display:flex;flex-direction:column;padding:16px;min-width:0}
+.bar{justify-content:flex-start;gap:6px}
+canvas{display:block;width:100%;height:0;flex:1;min-height:372px;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+aside{border-left:1px solid #dbe5f0;padding:22px}
+h2{font-size:17px;margin:0 0 6px}
+#eq{font:18px/1.6 Georgia,"Microsoft YaHei",serif;color:#174eba;overflow-wrap:anywhere}
+label{display:block;margin:13px 0 0}output{font:bold 16px Consolas;color:#1c58c9}input{display:block;width:100%;accent-color:#2058cf;margin:9px 0 14px}
+#read{margin:16px 0;padding:13px;background:#e7f7f2;color:#08675a;border-radius:10px;font-size:14px}#read.bad{background:#ffede8;color:#aa391e}#read b{display:block;font-size:16px}
+#hint{text-align:center;font-size:13px;color:#4b6586}
+#why{font-size:14px;border-top:1px solid #dde6f0;padding-top:13px}
+footer{margin:16px 0;color:#47617f;font-size:14px}footer a{color:#2058cf}
+details{background:white;border:1px solid #dbe5ef;border-radius:12px;padding:12px 17px;margin:10px 0}summary{cursor:pointer;font-weight:bold}details p{margin:10px 0}
+@media(max-width:890px){article{grid-template-columns:100%}aside{border:0}nav{gap:4px}nav a,button{font-size:13px;padding:6px 8px}section{padding:10px}canvas{min-height:clamp(315px,74vw,435px)}main{padding:12px 3%}}
+</style>
+<main><header><b>凸性实验室</b><nav id="nav"><a href="复习导航.html" style="color:#2058cf;border-color:#cbdaf0">全部实验</a></nav></header>
+<h1><span>04</span>给函数划一条高度线</h1><p>把所有函数值不超过 α 的输入收集起来，就得到下水平集。看图下方的绿色数轴，判断这些输入之间有没有缺口。</p>
+<article><section><div class="bar" id="choices"></div><canvas id="plot" aria-label="下水平集交互图"></canvas><div id="hint">上下拖动橙色水平线　·　绿色表示满足 f(x) ≤ α 的部分</div></section>
+<aside><h2 id="title"></h2><div id="eq"></div><div id="controls"></div><div id="actions" class="bar"></div><div id="read" aria-live="polite"></div><div id="why"></div></aside></article>
+<footer><span>试一试　选双谷，把 α 从 0.50 提到 1.00。</span><a id="next"></a></footer>
+<details><summary>想一想　为什么凸函数的下水平集一定凸？</summary><p>若 f(a) ≤ α 且 f(b) ≤ α，由凸性，f((1 − λ)a + λb) ≤ (1 − λ)f(a) + λf(b) ≤ α。所以任意两个合格输入之间的所有输入也合格。</p></details>
+</main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('plot'),c=canvas.getContext('2d')
+const names=['凸集','凸函数','三维上图集','下水平集','凸集性质'],page=4-1
+const link=i=>'0'+(i+1)+'-'+names[i]+'.html'
+names.forEach((n,i)=>$('nav').innerHTML+='<a class="'+(i===page?'active':'')+'" href="'+link(i)+'">0'+(i+1)+' '+n+'</a>')
+$('next').href=link((page+1)%names.length);$('next').textContent=(page===names.length-1?'回到':'下一站')+'　'+names[(page+1)%names.length]+' →'
+const blue='#2058cf',teal='#008578',red='#d84b25',ink='#183655',orange='#ed681f',gray='#647e9c',pi=Math.PI
+let W,H,k=0,drag=null,frame=0
+const fmt=x=>(Math.abs(x)<.00001?0:x).toFixed(2),mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t)),clip=(x,l,r)=>Math.min(r,Math.max(l,x))
+const samples=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
+function line(ps,color=ink,width=2,dash=[],fill=''){
+ c.beginPath();for(const p of ps)c.lineTo(...p)
+ if(fill){c.fillStyle=fill;c.fill()}
+ c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([])
+}
+function text(p,str,color=ink,size=14){
+ c.font='bold '+size+'px "Microsoft YaHei",sans-serif';c.textAlign='center';c.textBaseline='middle'
+ const m=c.measureText(str).width/2+3,x=clip(p[0],m,W-m),y=clip(p[1],10,H-10)
+ c.strokeStyle='#f8fbff';c.lineWidth=4;c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
+}
+function dot(p,color=blue,str='',r=7,dy=-20){
+ c.beginPath();c.arc(...p,r,0,2*pi);c.fillStyle=color;c.fill();c.strokeStyle='white';c.lineWidth=2;c.stroke()
+ if(str)text([p[0],p[1]+dy],str,color)
+}
+function button(parent,name,fn){
+ let b=document.createElement('button');b.textContent=name;b.onclick=fn;$(parent).append(b);return b
+}
+const action=(name,fn)=>button('actions',name,fn)
+const val=id=>+$(id).value
+function slider(id,name,min,max,step,value){
+ $('controls').insertAdjacentHTML('beforeend','<label><span class="row">'+name+'<output id="'+id+'v"></output></span><input aria-label="'+name+'" type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>')
+ $(id).oninput=()=>{stop();draw()}
+}
+function report(title,eq,verdict,data,why,bad=false){
+ $('title').textContent=title;$('eq').textContent=eq
+ $('read').className=bad?'bad':'';$('read').innerHTML='<b>'+verdict+'</b>'+data;$('why').innerHTML=why
+}
+function stop(){cancelAnimationFrame(frame);if($('play'))$('play').textContent='▶ 扫描'}
+function scan(id){
+ const b=action('▶ 扫描',()=>{
+ if(b.textContent==='暂停'){stop();return}
+ b.textContent='暂停';const start=performance.now(),el=$(id)
+ function tick(now){let t=Math.min(1,(now-start)/5500);el.value=mix(+el.min,+el.max,t);draw();if(t<1)frame=requestAnimationFrame(tick);else stop()}
+ frame=requestAnimationFrame(tick)
+ });b.id='play'
+}
+function choose(i){
+ stop();k=i;Array.from($('choices').children).forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',i===j)})
+ init();draw()
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=window.devicePixelRatio||1
+ if(!w||!h)return
+ if(W!==w||H!==h||canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+  W=w;H=h
+  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+  c.setTransform(d,0,0,d,0,0);c.lineJoin='round';c.lineCap='round'
+ }
+ c.clearRect(0,0,W,H)
+ document.querySelectorAll('input').forEach(el=>$(el.id+'v').textContent=el.id==='angle'?el.value+'°':fmt(+el.value))
+ render()
+}
+let X,Y,inv
+function axes(x0,x1,y0,y1,equal=false){
+ let sx=(W-50)/(x1-x0),sy=(H-54)/(y1-y0)
+ if(equal)sx=sy=Math.min(sx,sy)
+ X=x=>W/2+(x-(x0+x1)/2)*sx;Y=y=>H/2-(y-(y0+y1)/2)*sy
+ inv=([u,v])=>[(u-W/2)/sx+(x0+x1)/2,(H/2-v)/sy+(y0+y1)/2]
+ for(let x=Math.ceil(x0);x<=x1;x++){
+ line([[X(x),Y(y0)],[X(x),Y(y1)]],x?'#dce6f2':gray,1)
+ if(x)text([X(x),Y(0)+15],x,gray,11)
+ }
+ for(let y=Math.ceil(y0);y<=y1;y++){
+ line([[X(x0),Y(y)],[X(x1),Y(y)]],y?'#dce6f2':gray,1)
+ if(y)text([X(0)-15,Y(y)],y,gray,11)
+ }
+ text([X(x1)+12,Y(0)],'x',gray);text([X(0),Y(y1)-13],page?'f(x)':'y',gray)
+}
+const xy=([x,y])=>[X(x),Y(y)]
+function nearest(p,ps){let ds=ps.map(q=>Math.hypot(q[0]-p[0],q[1]-p[1]));return Math.min(...ds)<26?ds.indexOf(Math.min(...ds)):null}
+const local=e=>[e.offsetX,e.offsetY]
+canvas.onpointerdown=e=>{stop();canvas.setPointerCapture(e.pointerId);drag=begin(local(e))}
+canvas.onpointermove=e=>{if(drag!==null){move(local(e));draw()}}
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null
+const labels=['抛物线','双谷','三次函数','常数函数']
+slider('level','水平线高度 α',-1,3,.01,.5)
+scan('level')
+function init(){$('level').value=k===2?0:.5}
+function begin(p){move(p);draw();return true}
+function move(p){$('level').value=inv(p)[1]}
+function render(){
+ const a=val('level'),f=[x=>x*x,x=>(x*x-1)**2,x=>x**3,()=>1][k]
+ axes(-2.15,2.15,-2,3.6)
+ let ranges=[]
+ if(k===0&&a>=0)ranges=[[-Math.sqrt(a),Math.sqrt(a)]]
+ if(k===1&&a>=0){
+ const r=Math.sqrt(1+Math.sqrt(a)),l=Math.sqrt(Math.max(0,1-Math.sqrt(a)))
+ ranges=l?[[-r,-l],[l,r]]:[[-r,r]]
+ }
+ if(k===2)ranges=[[-Infinity,Math.cbrt(a)]]
+ if(k===3&&a>=1)ranges=[[-Infinity,Infinity]]
+ const y=Y(-1.52)
+ line([[X(-2.15),y],[X(2.15),y]],gray,1)
+ text([W/2,y+25],'下水平集 · 满足条件的 x',gray,12)
+ c.save();c.beginPath();c.rect(X(-2.15),Y(3.6),X(2.15)-X(-2.15),Y(-1.2)-Y(3.6));c.clip()
+ line(samples(400,t=>xy([4.3*t-2.15,f(4.3*t-2.15)])),blue,3)
+ for(const [l,r] of ranges){
+ const lo=Math.max(-2.15,l),hi=Math.min(2.15,r)
+ c.fillStyle='#03b49c1c';c.fillRect(X(lo),Y(a),X(hi)-X(lo),Y(-1.2)-Y(a))
+ line(samples(180,t=>{let x=mix(lo,hi,t);return xy([x,f(x)])}),teal,4)
+ }
+ c.restore()
+ line([[X(-2.15),Y(a)],[X(2.15),Y(a)]],orange,2.5,[8,4])
+ dot([X(1.94),Y(a)],orange,'α',7)
+ for(const [l,r] of ranges){
+ const lo=Math.max(-2.15,l),hi=Math.min(2.15,r)
+ line([[X(lo),y],[X(hi),y]],teal,6)
+ for(const x of [l,r])if(isFinite(x)){
+ line([[X(x),Y(a)],[X(x),y]],teal,1,[4,4]);dot([X(x),y],teal,'',5)
+ }else text([X(x<0?lo:hi),y],x<0?'←':'→',teal,19)
+ }
+ const notation=ranges.map(([l,r])=>l===r?'{'+fmt(l)+'}':(isFinite(l)?'['+fmt(l):'(−∞')+', '+(isFinite(r)?fmt(r)+']':'+∞)')).join(' ∪ ')||'∅'
+ report(['x² · 凸','(x² − 1)² · 非凸','x³ · 非凸','f(x) = 1 · 凸'][k],'Sα = { x ∈ ℝ | f(x) ≤ α }',ranges.length>1?'分成两部分，不是凸集':ranges.length?'当前下水平集是凸集':'空集也是凸集','Sα = '+notation,[
+ '抛物线的下水平集是空集、单点或区间。它们都是凸集。',
+ '当 0 ≤ α < 1 时，两谷之间有缺口。把 α 提到 1，两段就会连成一个区间，但函数依然非凸。',
+ 'x³ 单调递增，所以每个下水平集都是左射线。但当 x < 0 时，二阶导数 6x < 0，所以它在实数轴上不凸。',
+ '当 α < 1 时没有符合条件的点。达到 1 后，整个实数轴都满足条件。'][k]+'<br><br>凸函数的所有下水平集都是凸集。反过来只能推出函数是<b>拟凸函数</b>。',ranges.length>1)
+}
+
+labels.forEach((name,i)=>button('choices',name,()=>choose(i)))
+action('重置',()=>choose(k))
+choose(0)
+new ResizeObserver(draw).observe(canvas)
+window.addEventListener('resize',draw)
+window.addEventListener('pageshow',draw)
+document.addEventListener('visibilitychange',draw)
+</script></html>

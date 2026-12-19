@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="lab.css"><body><script src="lab.js"></script><script>
+lab({
+ id:9,
+ title:'斜率固定后，哪条直线恰好托住曲线？',
+ intro:'共轭函数 f*(y) = supₓ {yx − f(x)}。固定斜率 y，沿蓝色曲线拖动橙点。橙色直线的截距越低，yx − f(x) 就越大。',
+ hint:'蓝线为 f(x)　·　橙虚线经过试探点　·　绿线为最高的平行下界',
+ challenge:['固定斜率和二次函数，移动橙点，让试探值达到共轭值。',{a:2,b:1,c:0,y:-1,x:1},({a,b,c,y,x})=>{
+  if(a!==2||b!==1||c!==0||y!==-1)return '保持 a = 2、b = 1、c = 0、y = −1，只调整试探点 x。'
+  if(x!==-1)return 2*x+1>y?'当前切线斜率太大，向左移动。':'橙点偏左，向右移动。'
+ }],
+ params:[
+  ['model','模型',0,1,1,0],
+  ['y','斜率 y',-2,2,.1,1.5],
+  ['x','试探点 x',-3,3,.01,-.5],
+  ['z','试探点 x（仅正数）',.01,2,.01,1.5],
+  ['a','二次项参数 a',1,4,.25,1],
+  ['b','一次项系数 b',-1,1,.1,0],
+  ['c','常数 c',-2,2,.1,0],
+  ['p','幂指数 p',1.5,4,.1,3]
+ ],
+ presets:[
+  ['二次函数',{model:0,a:1,b:0,c:0,y:1.5,x:-.5}],
+  ['恰好相切',{model:0,a:2,b:-1,c:0,y:1,x:1}],
+  ['负的共轭值',{model:0,a:1,b:0,c:2,y:1,x:1}],
+  ['A 卷幂函数',{model:1,p:3,y:1.5,z:1.25}],
+  ['上确界取不到',{model:1,p:2,y:-1,z:.55}]
+ ],
+ drag(s,[x]){return s.model?{z:x}:{x}},
+ draw(s,g){
+  const {model,y,a,b,c,p}=s, power=model===1, open=power&&y<=0
+  const x=power?s.z:s.x
+  const f=u=>power?u**p:a*u*u/2+b*u+c
+  // 开区间的零端点只用于画极限位置。
+  const best=power?(open?0:(y/p)**(1/(p-1))):(y-b)/a
+  const exact=!open&&Math.abs(x-best)<1e-9
+  const sup=open?0:y*best-f(best), trial=exact?sup:y*x-f(x), gap=Math.max(0,sup-trial)
+  const left=power?-.2:-3.4,right=power?2.2:3.4
+  const low=Math.min(0,-sup,power?0:f(-b/a)),high=Math.max(1,f(x),f(best),-trial)
+  const pad=Math.max(.5,(high-low)*.17)
+  g.axes(left,right,low-pad,high+pad,{x:'x',y:'高度'})
+  const start=power?0:left
+  const parallel=value=>[[start,y*start-value],[right,y*right-value]]
+  g.line(samples(280,t=>{const u=start+(right-start)*t;return [u,f(u)]}),blue,3)
+  g.line(parallel(sup),teal,2.5)
+  if(!exact){
+   g.line(parallel(trial),orange,2,[7,5])
+   g.line([[x,y*x-sup],[x,f(x)]],orange,2)
+   g.dot([x,f(x)],orange,'x',6,x<best?-10:10,-17)
+  }
+  if(power){
+   g.dot([0,0],blue,'',6)
+   g.dot([0,0],'#fff','',3)
+  }
+  if(!open)g.dot([best,f(best)],teal,exact?'x = x*':'x*',6,exact?0:best<x?-12:12,20)
+  const val=n=>Math.abs(n)<1e-14?fmt(0,3):Math.abs(n)<.001?n.toExponential(2):fmt(n,3)
+  const state=open?'每个正数 x 都使 yx − xᵖ < 0。向左拖到 0 附近，差值趋于 0。空心点不属于定义域，所以没有最大值。':
+   exact?'两条直线重合了！在接触点 f′(x*) = y，且 f(x*) + f*(y) = yx*。':
+   '把橙点往'+(x<best?'右':'左')+'拖向 x*。橙点到绿线的竖直距离等于 f(x) + f*(y) − yx，恰好是还差多少才能达到上确界。'
+  return {
+   hidden:power?['model','x','a','b','c']:['model','z','p'],
+   formula:power?'f(x) = x<sup>p</sup>，x &gt; 0，p &gt; 1':'f(x) = ½ax² + bx + c，a &gt; 0',
+   stats:[['试探值 yx − f(x)',val(trial)],['共轭值 f*(y)',val(sup)],['最优点 x*',open?'不存在':val(best)],['距上确界',val(gap)]],
+   note:state,
+   work:(power?
+    '<b>2024–2025 学年 A 卷 · 计算题 3</b><br>分两种情况讨论斜率。若 y &gt; 0，令 y − px<sup>p−1</sup> = 0，得到 x* = (y/p)<sup>1/(p−1)</sup>。目标函数关于 x 严格凹，代入得 f*(y) = (p−1)(y/p)<sup>p/(p−1)</sup>。<br>若 y ≤ 0，目标函数在 x &gt; 0 上严格递减。取 x → 0⁺ 得 f*(y) = 0，但 x = 0 不可取。':
+    '<b>固定 y，对 x 配方</b><br>yx − f(x) = −½a[x − (y−b)/a]² + (y−b)²/(2a) − c。平方项为零时取得最大值，所以 x* = (y−b)/a，f*(y) = (y−b)²/(2a) − c。<br>试着只增大 c，观察接触点横坐标不变，共轭值等量减小。')+
+    '<br><br><b>几何解释</b>　对每个 x 都有 f(x) ≥ yx − f*(y)。因此斜率为 y、始终不超过 f 的直线中，最高那条的截距是 −f*(y)。'
+  }
+ },
+ quiz:['设 f(x) = x² + 2，定义域为 ℝ。f*(2) 等于多少？',['−1','1','3'],0,'2x − x² − 2 = −(x − 1)² − 1。取 x = 1 时达到最大值 −1。调到 a = 2、b = 0、c = 2、y = 2 即可验证。']
+})
+</script></body></html>

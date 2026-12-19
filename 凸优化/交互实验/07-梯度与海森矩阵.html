@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>梯度与海森矩阵 · 凸性实验室</title>
+<link rel="stylesheet" href="lab.css">
+<body>
+<script src="lab.js"></script>
+<script>
+lab({
+ id:7,
+ title:'沿两个坐标轴都向上弯，函数就凸吗？',
+ intro:'先让 a = c = 2，把混合项系数 b 从 0 调到 3。看等高线怎样从椭圆变成平行线，再分成双曲线。',
+ hint:'拖动 P 看等高线与梯度。绿箭头仅表示梯度方向，橙色虚线表示所选方向 d。',
+ challenge:['只调整混合项 b，使函数凸但不严格凸。',{a:1,b:0,c:4},({a,b,c})=>{
+  if(a!==1||c!==4)return '请保持 a = 1、c = 4。'
+  const det=a*c-b*b
+  if(Math.abs(det)>1e-9)return det>0?'最小特征值仍为正。试着增大 |b|。':'已经出现负曲率，减小 |b| 回到临界点。'
+ }],
+ params:[
+  ['b','混合项 b',-4,4,.05,1],
+  ['a','x 方向曲率 a',.5,4,.25,2],
+  ['c','y 方向曲率 c',.5,4,.25,2],
+  ['theta','方向角 θ (°)',-90,90,1,-45],
+  ['x','P 的横坐标',-1.8,1.8,.05,.95],
+  ['y','P 的纵坐标',-1.8,1.8,.05,.45]
+ ],
+ presets:[
+  ['正定 · 圆碗',{a:2,b:0,c:2,theta:-45,x:.95,y:.45}],
+  ['半正定 · 临界',{a:2,b:2,c:2,theta:-45,x:.95,y:.45}],
+  ['不定 · 马鞍面',{a:2,b:3,c:2,theta:-45,x:.95,y:.45}],
+  ['驻点也能非凸',{a:2,b:3,c:2,theta:-45,x:0,y:0}]
+ ],
+ drag(p,[x,y]){return {x,y}},
+ draw({a,b,c,theta,x,y},g){
+  const det=a*c-b*b,hi=(a+c+Math.hypot(a-c,2*b))/2
+  const lo=Math.abs(det)<1e-9?0:det/hi
+  const t=theta*Math.PI/180,u=Math.cos(t),v=Math.sin(t)
+  const gx=a*x+b*y,gy=b*x+c*y,norm=Math.hypot(gx,gy)
+  const curvature=a*u*u+2*b*u*v+c*v*v
+  const value=(gx*x+gy*y)/2
+  g.axes(-3.2,3.2,-3.2,3.2,{equal:true})
+
+  // 主轴坐标下，等高线方程为 hi·s² + lo·r² = 2f。
+  const angle=Math.atan2(2*b,a-c)/2,co=Math.cos(angle),si=Math.sin(angle)
+  const rotate=(s,r)=>[co*s-si*r,si*s+co*r]
+  function contour(h,color,width){
+   if(Math.abs(h)<1e-9){
+    if(lo>0)return
+    const slope=Math.sqrt(-lo/hi)
+    for(const m of lo===0?[0]:[-slope,slope]){
+     g.line([rotate(-5*m,-5),rotate(5*m,5)],color,width,[5,4])
+    }
+    return
+   }
+   for(const sign of [-1,1]){
+    const span=lo>0?Math.min(5,Math.sqrt(h/lo)):5
+    g.line(samples(120,t=>{
+     const z=span*Math.cos(Math.PI*t)
+     return h>0?rotate(sign*Math.sqrt(Math.max(0,(h-lo*z*z)/hi)),z)
+               :rotate(z,sign*Math.sqrt((h-hi*z*z)/lo))
+    }),color,width)
+   }
+  }
+  for(const r of [.5,1,1.5,2,2.5,3]){
+   contour(hi*r*r,'#98baee',1.4)
+   if(lo<0)contour(lo*r*r,'#c4a6e5',1.4)
+  }
+  if(lo<=0)contour(0,purple,2)
+  contour(2*value,blue,2.5)
+  const P=[x,y],D=[x+u,y+v]
+  g.line([[x-u,y-v],D],orange,2.4,[6,4])
+  g.dot(D,orange,'d',4,10,8)
+  if(norm>1e-9){
+   const dx=gx/norm,dy=gy/norm,tip=[x+dx,y+dy]
+   g.line([P,tip],teal,3.5)
+   g.line([[x+.78*dx-.11*dy,y+.78*dy+.11*dx],tip,[x+.78*dx+.11*dy,y+.78*dy-.11*dx]],teal,3)
+  }
+  g.dot(P,ink,'P',6,0,18)
+  const num=z=>Math.abs(z)<1e-9?'0':Math.abs(z)<.01?z.toExponential(2):fmt(z)
+  const state=lo>0?'正定，函数强凸':lo===0?'半正定，函数凸但不严格凸':'不定，函数非凸'
+  const explain=lo>0?'各方向的二阶导数都为正，原点是唯一最小点。':
+    lo===0?'沿零特征值对应的方向，函数没有弯曲。穿过原点的这条直线上的点全都最优。':
+    '两个对角元都为正，仍有斜方向向下弯曲。原点是鞍点，沿负曲率方向可降到任意低。'
+  const direction=curvature< -1e-9?'当前橙线就是一个反例。':lo<0?'当前方向没有显示负曲率，试着转动 θ。':''
+  return {
+   formula:'f = ½(ax² + 2bxy + cy²)<br>H = '+matrix([[a,b],[b,c]])+'　∇f(P) ≈ '+matrix([[num(gx)],[num(gy)]]),
+   stats:[['函数值 f(P)',num(value)],['行列式 det H',num(det)],['最小特征值',num(lo)],['方向二阶导 dᵀHd',num(curvature)]],
+   note:'<b>'+state+'。</b>'+explain+direction+(norm<1e-9?' 此处梯度为零，所以没有绿箭头。':''),
+   warn:lo<0,
+   work:'<b>① 先求偏导。</b> 对 x 和 y 分别求导，得到 ∇f = (ax + by, bx + cy)ᵀ。再求一次导，得到海森矩阵 H。拖动 P 时，梯度可能变化，这个二次函数的 H 却处处相同。在梯度非零处，绿色箭头垂直于过 P 的等高线。<br>'+
+    '<b>② 沿直线检查。</b> 取单位向量 d = (cos θ, sin θ)ᵀ，令 φ(t) = f(P + td)。则 φ′(0) = ∇f(P)ᵀd = '+num(gx*u+gy*v)+'，φ″(0) = dᵀHd = '+num(curvature)+'。所有单位方向中最小的二阶导数就是 H 的最小特征值。<br>'+
+    '<b>③ 求参数范围。</b> 本页 a、c 都为正，因此 H 半正定等价于 ac − b² ≥ 0，即 |b| ≤ √(ac)。当前 √(ac) ≈ '+fmt(Math.sqrt(a*c),3)+'。等号成立时，最小特征值为 0。<br>'+
+    '<b>④ 迁移到回忆卷。</b> 设 F = x² + 2y² + x⁴ + βxy，此时 H = '+matrix([['2 + 12x²','β'],['β','4']])+'。要在整个平面上凸，必须对每个 x 都有 8 + 48x² − β² ≥ 0。左边在 x = 0 时最小，所以条件为 |β| ≤ 2√2。'
+  }
+ },
+ quiz:['当 a = c = 2、b = 3 时，沿哪个方向能直接证明函数非凸？',['横轴方向','纵轴方向','直线 y = −x 的方向'],2,'沿两条坐标轴的二阶导数均为 2。沿 d = (1, −1)ᵀ / √2，二阶导数为 2 − 3 = −1。选“马鞍面”，再把 θ 从 0° 转到 −45° 验证。']
+})
+</script>
+</body></html>

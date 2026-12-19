@@ -1,0 +1,74 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>软间隔 SVM · 凸优化实验室</title><link rel="stylesheet" href="lab.css">
+<body><script src="lab.js"></script><script>
+lab({
+ id:13,
+ title:'分对了两个样本，为什么还有损失？',
+ intro:'负类在 x = −d，正类在 x = d。得分 s(x) = wx + b 的正负决定类别。负类要得分不高于 −1，正类要得分不低于 1，才能免去松弛惩罚。',
+ source:'2025–2026 学年第 1 学期《最优化方法》A 卷（考生回忆版）第 7 题 · 一维双样本简化模型',
+ challenge:['关闭联动，保持 d = C = 1，手动让原始目标和对偶下界相等。',{C:1,d:1,w:.5,b:0,r:.2,auto:0},({C,d,w,b,r,auto})=>{
+  if(C!==1||d!==1||auto)return '关闭联动求解，保持 d = C = 1。'
+  if(w!==1||b!==0)return '先让蓝线与绿色虚线重合，使两个样本刚好达到间隔要求。'
+  if(r!==.5)return '分类器已最优。现在调节 α / C，提高对偶下界。'
+ }],
+ params:[
+  ['C','惩罚系数 C',.05,2,.05,1],
+  ['d','样本位置 ±d',.5,2,.05,1],
+  ['w','权重 w',-1.5,2,.05,.75],
+  ['b','偏置 b',-1.5,1.5,.05,.35],
+  ['r','乘子比例 α / C',0,1,.01,.5,v=>Math.round(v*100)+'%'],
+  ['auto','联动求解',0,1,1,0,v=>v?'开启':'关闭']
+ ],
+ presets:[
+  ['分对但有损失',{C:1,d:1,w:.75,b:.35,r:.5,auto:0}],
+  ['错分负类',{C:1,d:1,w:.5,b:.9,r:.5,auto:0}],
+  ['下界还不紧',{C:1,d:1,w:1,b:0,r:.1,auto:0}],
+  ['小 C 最优',{C:.25,d:1,w:.5,b:0,r:1,auto:0}],
+  ['联动最优解',{auto:1}]
+ ],
+ drag({auto,w},[x,y]){return auto?{d:Math.abs(x)}:{b:y-w*x}},
+ draw({C,d,w,b,r,auto},g){
+  const critical=1/(2*d*d),bestA=Math.min(C,critical),bestW=2*d*bestA
+  const alpha=auto?bestA:C*r
+  if(auto){w=bestW;b=0}
+  const f=x=>w*x+b,slack=y=>Math.max(0,1-y*f(y*d)),dual=a=>2*a-2*d*d*a*a
+  const left=slack(-1),right=slack(1),P=w*w/2+C*(left+right),D=dual(alpha),gap=Math.max(0,P-D)
+  const X=Math.max(1.75,1.45*d),Y=Math.max(1.85,Math.abs(w*d)+Math.abs(b)+.65)
+  g.axes(-X,X,-Y,Y,{x:'x',y:'得分'})
+  g.line([[-X,-1],[X,-1],[X,1],[-X,1]],blue,0,[],'#467cda13')
+  for(const y of [-1,1]){
+   g.line([[-X,y],[X,y]],gray,1.4,[5,5])
+   g.text([-y*X*.85,y],y===1?'+1':'−1',gray,12,0,-12)
+  }
+  g.line([[-X,f(-X)],[X,f(X)]],blue,3)
+  g.line([[-X,-bestW*X],[X,bestW*X]],teal,2,[6,6])
+  for(const y of [-1,1]){
+   const x=y*d,s=f(x)
+   g.line([[x,0],[x,s]],gray,1.5,[3,4])
+   if(slack(y)>1e-9){
+    g.line([[x,y],[x,s]],red,4)
+    g.dot([x,y],red,'',4)
+   }
+   g.dot([x,s],y<0?purple:orange,y<0?'负类':'正类',7,y*24,-7)
+  }
+  const worst=Math.min(f(d),-f(-d))
+  const status=worst< -1e-9?'存在错分，至少一个松弛量大于 1。':worst<1e-9?'有样本得分为零，松弛量为 1。':worst<1-1e-9?'分类都正确，但有样本没有达到要求的间隔。':'两点都达到了间隔要求，松弛惩罚为零。'
+  const feedback=gap<1e-9?'原始目标与对偶下界相等，两边都最优。':Math.abs(P-dual(bestA))<1e-9?'分类器已最优，调整 α 还能提高下界。':'试着减小原始目标，或开启联动求解。'
+  const width=w?'判别边界 x ≈ '+fmt(-b/w)+'，两个得分阈值对应的横向距离为 2/|w| ≈ '+fmt(2/Math.abs(w))+'。':'w = 0 时，所有输入的得分都一样，没有唯一的判别边界。'
+  return {
+   hidden:auto?['w','b','r']:[],
+   hint:'蓝线为当前得分，绿虚线为一组最优得分，红段表示松弛量。'+(auto?'左右拖动改变样本位置。':'上下拖动改变偏置 b。'),
+   formula:'P = ½w² + C(ξ₋ + ξ₊)<br>D = 2α − 2d²α²<br>α₋ = α₊ = α ≈ '+fmt(alpha,3),
+   stats:[['松弛量 ξ₋ / ξ₊',fmt(left)+' / '+fmt(right)],['原始目标 P',fmt(P,3)],['对偶下界 D',fmt(D,3)],['间隙 P − D',gap>=1e-9&&gap<.0005?'&lt; 0.0005':fmt(gap,3)]],
+   note:'<b>'+status+'</b><br>'+feedback+'<br>一组最优解为 w* ≈ '+fmt(bestW,3)+'，b* = 0，α* ≈ '+fmt(bestA,3)+'。最优值约为 '+fmt(dual(bestA),3)+'。',
+   warn:worst< -1e-9,
+   work:'<b>① 写原问题。</b> 对样本 (xᵢ, yᵢ)，标签 yᵢ ∈ {−1, +1}。最小化 ½‖w‖₂² + C∑ξᵢ，约束 yᵢ(wᵀxᵢ + b) ≥ 1 − ξᵢ 且 ξᵢ ≥ 0。给定 w 和 b，取最小可行松弛量 ξᵢ = max(0, 1 − yᵢs(xᵢ))。本图横轴表示一维输入，纵轴表示得分。'+width+
+    '<br><b>② 引入非负乘子。</b> L = ½‖w‖₂² + C∑ξᵢ + ∑αᵢ[1 − ξᵢ − yᵢ(wᵀxᵢ + b)] − ∑μᵢξᵢ。对 w、b、ξᵢ 分别令偏导为零，得到 w = ∑αᵢyᵢxᵢ，∑αᵢyᵢ = 0，C − αᵢ − μᵢ = 0。因此 0 ≤ αᵢ ≤ C。'+
+    '<br><b>③ 消元得对偶。</b> 最大化 ∑αᵢ − ½‖∑αᵢyᵢxᵢ‖₂²，满足 ∑αᵢyᵢ = 0 和 0 ≤ αᵢ ≤ C。取 w = 0，b = 0，ξᵢ = 2 可严格满足所有不等式，所以强对偶成立。'+
+    '<br><b>④ 代入两点。</b> 等式约束给出 α₋ = α₊ = α，且 ∑αᵢyᵢxᵢ = 2dα。令 D′(α) = 2 − 4d²α = 0，再考虑上限，得 α* = min(C, 1/(2d²))。于是 w* = 2dα*，取 b* = 0 就能达到 D(α*)。所有满足 |b*| ≤ 1 − dw* 的偏置都最优。'+
+    '<br><b>⑤ 试着扫描 C。</b> 开启联动求解。当前临界值 1/(2d²) ≈ '+fmt(critical,3)+'。当 C 低于它时，允许一定松弛可换取更小的权重。达到临界值后，w* = 1/d，两点恰好落在间隔边界上。'
+  }
+ },
+ quiz:['当 d = 1，C = 0.25 时，最优的共同乘子 α 是多少？',['0','0.25','0.50'],1,'不考虑区间约束时，2α − 2α² 在 α = 0.5 处最大。但乘子必须满足 0 ≤ α ≤ C，故取 0.25。']
+})
+</script></body></html>

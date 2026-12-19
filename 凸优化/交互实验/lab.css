@@ -1,0 +1,80 @@
+:root{--ink:#152c48;--blue:#2058cf;--teal:#008578;--orange:#d65a13;--red:#c84424;--gray:#536d8d;--edge:#d6e1ee;--paper:#f4f7fb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Microsoft YaHei",sans-serif}
+main{max-width:1370px;padding:18px 4% 50px;margin:auto}
+a{color:var(--blue);text-decoration:none}
+header,nav,.row,.bar,footer,.brand,.controls label,.tagline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row,footer,.tagline{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding-bottom:14px}
+.brand{color:var(--ink);font-size:18px;font-weight:bold}
+.brand:before{content:'∩';display:grid;place-items:center;width:36px;height:36px;background:var(--blue);color:white;border-radius:10px;font:bold 28px Georgia}
+button,nav a,footer a,select{font:inherit;font-size:14px;cursor:pointer;border:1px solid var(--edge);background:white;color:var(--ink);padding:7px 12px;border-radius:9px;transition:background .14s}
+button:hover,nav a:hover,footer a:hover{background:#eaf2ff;border-color:#b0c8ee}
+button[aria-pressed=true],.primary,.primary:hover{background:var(--blue);color:white;border-color:var(--blue)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #87b6ff;outline-offset:2px}
+h1{font-size:clamp(23px,2.5vw,33px);margin:18px 0 3px;line-height:1.35}
+h1 span{font-family:Georgia;color:var(--blue);margin-right:12px}
+h2{font-size:17px;margin:0}
+p{margin:4px 0 14px;color:var(--gray)}
+article,.review,.lesson{background:white;border:1px solid var(--edge);border-radius:17px;overflow:hidden}
+article{display:grid;grid-template-columns:minmax(0,1fr) 352px;box-shadow:0 10px 30px #21457008}
+section{min-width:0;display:flex;flex-direction:column}
+.figure{background:linear-gradient(150deg,#fff,#eff6ff);padding:18px;min-width:0;display:flex;flex-direction:column;flex:1}
+.bar{gap:6px}
+#presets button{font-size:13px}
+canvas{display:block;width:100%;height:0;flex:1;min-height:clamp(340px,42vh,490px)}
+canvas.interactive{touch-action:none;cursor:crosshair}
+#hint{text-align:center;color:var(--gray);font-size:13px;padding-top:6px}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,48%),1fr));gap:14px 8px;border-top:1px solid var(--edge);padding:16px 20px}
+#stats div{min-width:0}
+#stats div+div{border-left:1px solid var(--edge);padding-left:12px}
+#stats span{font-size:12px;color:var(--gray)}
+#stats b{display:block;font:600 17px/1.45 Consolas,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere;margin-top:3px}
+aside{padding:19px 20px 15px;border-left:1px solid var(--edge);min-width:0}
+#formula{color:#184aad;background:#f1f6ff;border-radius:10px;padding:10px 13px;font:17px/1.6 Cambria,Georgia,"Microsoft YaHei",serif;margin:12px 0;overflow-wrap:anywhere}
+#reset{font-size:13px;padding:4px 10px}
+.controls{display:grid;gap:7px}
+.controls label{gap:8px;font-size:13px;min-height:34px}
+.controls label[hidden]{display:none}
+.controls span{flex:1;min-width:78px}
+.controls input[type=range]{accent-color:var(--blue);width:37%;min-width:70px;cursor:pointer;margin:0}
+input[type=number]{width:67px;border:1px solid var(--edge);background:#fafcff;padding:5px 3px;font:14px Consolas,monospace;color:#15449e;border-radius:6px;text-align:center}
+#note{background:#e8f7f3;color:#116458;margin-top:13px;border-radius:10px;padding:12px 14px;font-size:14px;overflow-wrap:anywhere}
+#note.warn{background:#fff0e8;color:#9c3c1e}
+#tools{margin-top:12px}
+#tools select{max-width:57%;min-width:0;flex:1}
+#tools button,#tools select{padding:6px 8px;font-size:13px}
+.review{padding:18px 22px;margin-top:16px}
+.review h2{margin-bottom:10px;font-size:16px}
+.review h2 span,.eyebrow{color:var(--blue);font-size:13px;margin-right:12px;letter-spacing:1px}
+#feedback{margin:9px 0 0}
+#feedback:empty{margin:0}
+#answers button{white-space:normal;text-align:left}
+#answers .right{color:#046653;background:#e6f7f1;border-color:#77c6b3}
+#answers .wrong{color:#a53919;background:#fff2eb;border-color:#ffc6aa}
+details{border-top:1px solid var(--edge);margin-top:16px;padding-top:12px}
+summary{cursor:pointer;font-weight:600}
+#work{padding:12px 0 0;line-height:1.9;overflow-wrap:anywhere}
+footer{margin:17px 0;font-size:13px;color:var(--gray)}
+.matrix{display:inline-grid;grid-template-columns:repeat(var(--cols),auto);gap:0 .65em;border-inline:1.5px solid;vertical-align:middle;text-align:right;padding:0 .38em;line-height:1.35;margin:3px;font:inherit;font-variant-numeric:tabular-nums}
+.matrix i{font-style:normal}
+mark{background:#ffdfc5;color:#944016;border-radius:3px;padding:0 3px}
+@media(max-width:940px){article{grid-template-columns:100%}aside{border:0;border-top:1px solid var(--edge)}canvas{min-height:clamp(285px,76vw,420px)}.controls input[type=range]{width:48%}.figure{padding:12px}#stats{padding:12px 14px}main{padding:13px 3% 28px}#stats b{font-size:15px}header,nav{gap:6px}nav a,nav select,button,footer a{font-size:13px;padding:6px 8px}.review,aside{padding:14px}#stats div:nth-child(odd){border:0;padding-left:0}}
+@media(max-width:520px){nav{width:100%}nav select{flex:1;width:100px}#stats{grid-template-columns:1fr 1fr}#tools button,#tools select{font-size:12px}.controls input[type=range]{width:36%}.controls label{font-size:12px}#formula{font-size:16px}}
+#challenge{display:flex;align-items:center;gap:13px;background:#e9f0fe;border-radius:11px;padding:10px 14px;margin:14px 0;font-size:14px}
+#challenge b{color:var(--blue)}
+#challenge button{white-space:nowrap}
+#progress{color:#395a85;font-size:13px}
+#challenge.passed{background:#ddf5ee}
+#challenge.passed b,#challenge.passed #progress{color:#086f5f}
+.controls output{width:67px;text-align:center;font-weight:600;color:var(--blue)}
+@media(max-width:520px){#challenge{padding:9px;font-size:13px;gap:8px}#challenge b{display:none}}
+
+@media(max-width:940px) and (min-height:620px){
+ article{display:block;overflow:clip}
+ section,.figure{display:contents}
+ #presets{padding:12px 12px 4px}
+ canvas{position:sticky;top:0;z-index:2;min-height:clamp(230px,37vh,380px);background:linear-gradient(150deg,#fff,#eff6ff);border-bottom:1px solid var(--edge)}
+ #hint{padding:8px 12px}
+ input,select{scroll-margin-top:42vh}
+}
